@@ -1,4 +1,10 @@
 import { NavLink } from "react-router";
+import {
+    Show,
+    SignInButton,
+    SignUpButton,
+    UserButton,
+} from "@clerk/react";
 import styles from './Nav.module.css';
 
 export function Nav() {
@@ -24,9 +30,17 @@ export function Nav() {
                 </NavLink>
             </div>
             <div className={styles.loginLink}>
-                <span>
-                    <a href="#">Log In</a>
-                </span>
+                <Show when="signed-out">
+                    <SignInButton mode="modal">
+                        <button type="button">Log In</button>
+                    </SignInButton>
+                    <SignUpButton mode="modal">
+                        <button type="button">Sign Up</button>
+                    </SignUpButton>
+                </Show>
+                <Show when="signed-in">
+                    <UserButton />
+                </Show>
             </div>
         </nav>
     );
