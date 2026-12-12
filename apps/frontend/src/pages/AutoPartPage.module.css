@@ -32,9 +32,11 @@
 
 /* 4-column responsive grid matching the design */
 .cardGrid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1.25rem;
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+    gap: 20px;
+    width: 100%;
 }
 
 @media (max-width: 1024px) {
