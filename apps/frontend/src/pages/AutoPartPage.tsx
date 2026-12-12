@@ -98,16 +98,10 @@ export default function AutoPartPage({
               </div>
 
               <div className={styles.cardContent}>
-
-                <div className={styles.categoryHeader}>
-                  <span className={styles.categoryTag}>
-                    {part.userName ?? "Unknown seller"}
-                  </span>
-
                   <span className={styles.newBadge}>
                     New
                   </span>
-                </div>
+              </div>
 
                 <h2 className={styles.cardTitle}>
                   {part.partName}
