@@ -12,16 +12,13 @@ interface CategoryOption {
 
 interface AddAutoPartsFormProps {
   categories: CategoryOption[];
-  defaultUserName?: string;
-  onAddAutoPart: (part: NewCatalogPart, sellerName: string) => void;
+  onAddAutoPart: (part: NewCatalogPart) => void;
 }
 
 export default function AddAutoPartsForm({
   categories,
-  defaultUserName = "Michael",
   onAddAutoPart,
 }: AddAutoPartsFormProps) {
-  const [sellerName, setSellerName] = useState(defaultUserName);
   const [partName, setPartName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
@@ -84,13 +81,7 @@ export default function AddAutoPartsForm({
       return;
     }
 
-    const trimmedSeller = sellerName.trim();
     const numericPrice = Number(price);
-
-    if (!trimmedSeller) {
-      setError("Seller username is required.");
-      return;
-    }
 
     if (!partName.trim()) {
       setError("Please select a part name.");
@@ -142,7 +133,7 @@ export default function AddAutoPartsForm({
       isFavourite: false,
     };
 
-    onAddAutoPart(newPart, trimmedSeller);
+    onAddAutoPart(newPart);
 
     setSuccessMessage("Part added successfully.");
     setPartName("");
@@ -150,7 +141,6 @@ export default function AddAutoPartsForm({
     setDescription("");
     setImageUrl("");
     setSelectedCategory("");
-    setSellerName(trimmedSeller);
   };
 
   return (
@@ -165,23 +155,6 @@ export default function AddAutoPartsForm({
           className={styles.form}
           onSubmit={handleSubmit}
         >
-          <label
-            htmlFor="sellerName"
-            className={styles.label}
-          >
-            Username
-          </label>
-
-          <input
-            id="sellerName"
-            type="text"
-            value={sellerName}
-            onChange={event => setSellerName(event.target.value)}
-            className={styles.input}
-            placeholder="Enter the seller name"
-            required
-          />
-
           <label
             htmlFor="partName"
             className={styles.label}
