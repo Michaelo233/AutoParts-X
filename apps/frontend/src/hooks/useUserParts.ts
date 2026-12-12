@@ -1,16 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useUser } from '@clerk/react';
 import type { Part, User } from '../types/UserParts';
 import { userPartService } from '../services/userPartService';
 import { userPartRepository } from '../repositories/userPartRepository';
 import { productService } from '../services/productService';
-
-// Initial user state for demonstration purposes
-// This is to set a default user in case the API call fails or returns no users.
-const initialUser: User = {
-  userId: 1,
-  userName: 'Michael',
-  partsOwned: [],
-};
 
 // Utility function to extract error messages from unknown error types
 /* This function checks if the error is an instance of the Error class
@@ -24,33 +17,69 @@ const getErrorMessage = (error: unknown, fallback: string): string =>
  user, and handling part-related actions such as adding, removing, and toggling
  sale status. It also manages loading and error states. */
 export function useUserParts() {
-  const [currentUser, setCurrentUser] = useState<User>(initialUser);
-  const [users, setUsers] = useState<User[]>([]);
+  const { user: clerkUser, isLoaded: isClerkLoaded } = useUser();
+  const clerkUserName =
+    clerkUser?.fullName?.trim() || clerkUser?.username?.trim() || '';
+  const normalizedClerkUserName = clerkUserName.toLowerCase();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isClerkLoaded) return;
+
     let ignore = false;
+    const syncCurrentUser = (nextUsers: User[]) => {
+      const matchingUsers = nextUsers.filter(
+        (user) => user.userName.trim().toLowerCase() === normalizedClerkUserName
+      );
 
-    // Function to load users from the service and set the state accordingly
-    // This function fetches all users from the userPartService and updates the state.
-    // It also handles errors and sets the loading state.
+      if (matchingUsers.length > 1) {
+        setCurrentUser(null);
+        setError('Multiple users have this name. Use a unique name for your Clerk account.');
+        return;
+      }
+
+      setCurrentUser(matchingUsers[0] ?? null);
+      if (matchingUsers.length === 1) {
+        setError(null);
+      }
+    };
+
     async function loadUsers() {
-      try {
-        // Fetch all users from the service
-        const loadedUsers = await userPartService.getAllUsers();
+      setCurrentUser(null);
+      setError(null);
+      setLoading(true);
 
-        // If the component is still mounted, update the users and current user state
-        if (!ignore) {
-          setUsers(loadedUsers);
-          setCurrentUser(
-            loadedUsers.find(
-              (user) => user.userName.toLowerCase() === 'michael'
-            ) ??
-              loadedUsers[0] ??
-              initialUser
-          );
+      if (!clerkUser) {
+        setLoading(false);
+        return;
+      }
+
+      if (!clerkUserName) {
+        setError('Your Clerk account needs a unique name to view your parts.');
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const loadedUsers = await userPartService.getAllUsers();
+        if (ignore) return;
+
+        const matchingUsers = loadedUsers.filter(
+          (user) => user.userName.trim().toLowerCase() === normalizedClerkUserName
+        );
+
+        if (matchingUsers.length > 1) {
+          setError('Multiple users have this name. Use a unique name for your Clerk account.');
+          return;
         }
+
+        const signedInUser =
+          matchingUsers[0] ??
+          (await userPartService.addUserIfMissing(clerkUserName));
+        if (ignore) return;
+        setCurrentUser(signedInUser);
       } catch (loadError) {
         if (!ignore) {
           setError(getErrorMessage(loadError, 'Unable to load users.'));
@@ -64,30 +93,19 @@ export function useUserParts() {
 
     void loadUsers();
 
-    // Subscribe to changes in the userPartRepository to keep the state in sync
-    // This subscription listens for changes in the userPartRepository and updates
-    // the users and current user state accordingly. It ensures that the component
-    // reflects the latest data from the repository.
-    const unsubscribe = userPartRepository.subscribe(() => {
-      if (ignore) return;
-      const nextUsers = userPartRepository.getUsers();
-      setUsers(nextUsers);
-      setCurrentUser((prev) =>
-        userPartRepository.getUserByName(prev.userName) ??
-        nextUsers.find((user: User) => user.userName.toLowerCase() === 'michael') ??
-        nextUsers[0] ??
-        prev
-      );
-    });
+    const unsubscribe =
+      clerkUser && clerkUserName
+        ? userPartRepository.subscribe(() => {
+            if (ignore) return;
+            syncCurrentUser(userPartRepository.getUsers());
+          })
+        : () => undefined;
 
-    // it returns a cleanup function that sets the ignore flag to true and unsubscribes
-    // from the repository when the component unmounts or the effect is re-run.
-    // This prevents state updates on an unmounted component, avoiding potential memory leaks or errors.
     return () => {
       ignore = true;
       unsubscribe();
     };
-  }, []);
+  }, [clerkUser, clerkUserName, isClerkLoaded, normalizedClerkUserName]);
 
   // Function to refresh the list of users and update the current user state
   /* This function fetches the latest list of users from the userPartService
@@ -97,12 +115,10 @@ export function useUserParts() {
     updatedUser: User,
     selectUpdatedUser = false
   ): Promise<void> => {
-    const updatedUsers = await userPartService.getAllUsers();
-
-    setUsers(updatedUsers);
+    await userPartService.getAllUsers();
 
     setCurrentUser((current) =>
-      selectUpdatedUser || updatedUser.userId === current.userId
+      selectUpdatedUser || updatedUser.userId === current?.userId
         ? updatedUser
         : current
     );
@@ -114,6 +130,11 @@ export function useUserParts() {
   upon success. It also handles errors and updates the error state accordingly. */
   const handleAddPart = async (newPart: Part): Promise<boolean> => {
     setError(null);
+
+    if (!currentUser) {
+      setError('Sign in to manage your parts.');
+      return false;
+    }
 
     try {
       const updatedUser = await userPartService.addPartToUser(
@@ -201,13 +222,15 @@ export function useUserParts() {
 
       const updatedUsers = await userPartService.getAllUsers();
 
-      setUsers(updatedUsers);
-
-      setCurrentUser((current) =>
-        updatedUsers.find(
-          (user) => user.userId === current.userId
-        ) ?? current
+      const matchingUsers = updatedUsers.filter(
+        (user) => user.userName.trim().toLowerCase() === normalizedClerkUserName
       );
+      if (matchingUsers.length > 1) {
+        setCurrentUser(null);
+        setError('Multiple users have this name. Use a unique name for your Clerk account.');
+        return false;
+      }
+      setCurrentUser(matchingUsers[0] ?? null);
 
       return true;
     } catch (updateError) {
@@ -218,41 +241,14 @@ export function useUserParts() {
     }
   };
 
-  // Function to set the current user by their username
-  /* This function attempts to find a user by their username and set them as the current user.
-  It calls the userPartService to perform the lookup and updates the currentUser state upon success.
-  It also handles errors and updates the error state accordingly. */
-  const setCurrentUserByName = async (
-    userName: string
-  ): Promise<boolean> => {
-    setError(null);
-
-    try {
-      const selectedUser = await userPartService.getUserByName(userName);
-
-      if (!selectedUser) {
-        setError('User not found.');
-        return false;
-      }
-
-      setCurrentUser(selectedUser);
-      return true;
-    } catch (lookupError) {
-      setError(getErrorMessage(lookupError, 'Unable to find user.'));
-      return false;
-    }
-  };
-
   // Return the state and action handlers from the hook
   return {
     currentUser,
-    users,
     loading,
     error,
     handleAddPart,
     handleRemovePart,
     handleToggleForSale,
     handleUpdatePrice,
-    setCurrentUserByName,
   };
 }
