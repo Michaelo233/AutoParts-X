@@ -14,10 +14,11 @@ datasource db {
 }
 
 model User {
-  userId     String      @id
-  userName   String
-  listings   Listing[]
-  favourites Favourite[]
+  userId      String      @id
+  userName    String
+  clerkUserId String?     @unique
+  listings    Listing[]
+  favourites  Favourite[]
 }
 
 model Category {
