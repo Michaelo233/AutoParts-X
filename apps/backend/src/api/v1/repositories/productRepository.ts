@@ -1,11 +1,10 @@
-
 import { prisma } from "../../../lib/prisma";
 import { listingToPart } from "./partMapper";
 import { userPartRepository } from "./userPartRepository";
 import type { Part } from "../types/UserParts";
 
 interface ProductRepository {
-  getAll(): Promise<Part[]>;
+  getAll(excludeUserId?: string): Promise<Part[]>;
   getById(id: string, includeNotForSale?: boolean): Promise<Part | undefined>;
   add(part: Part, userId: string): Promise<Part>;
   update(part: Part, userId: string): Promise<Part | undefined>;
@@ -24,9 +23,14 @@ const listingIncludes = {
 } as const;
 
 export const productRepository: ProductRepository = {
-  async getAll(): Promise<Part[]> {
+  async getAll(excludeUserId?: string): Promise<Part[]> {
     const listings = await prisma.listing.findMany({
-      where: { isForSale: true },
+      where: {
+        isForSale: true,
+        ...(excludeUserId
+          ? { userId: { not: excludeUserId } }
+          : {}),
+      },
       include: listingIncludes,
     });
     return listings.map(listingToPart);

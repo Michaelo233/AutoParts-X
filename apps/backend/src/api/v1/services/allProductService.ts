@@ -2,8 +2,8 @@ import type { Part } from "../types/UserParts";
 import { productRepository } from "../repositories/productRepository";
 
 export const allProductService = {
-  async getPartsForSale(): Promise<Part[]> {
-    const parts = await productRepository.getAll();
+  async getPartsForSale(excludeUserId?: string): Promise<Part[]> {
+    const parts = await productRepository.getAll(excludeUserId);
     return parts.filter((part) => part.isForSale === true);
   },
 

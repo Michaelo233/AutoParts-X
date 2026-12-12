@@ -3,8 +3,8 @@ import { productRepository } from "../repositories/productRepository";
 import type { GetClerkToken } from "../repositories/apiAuth";
 
 export const productService = {
-  async getPartsForSale(): Promise<Part[]> {
-    const parts = await productRepository.getAll();
+  async getPartsForSale(getToken?: GetClerkToken): Promise<Part[]> {
+    const parts = await productRepository.getAll(getToken);
     return parts.filter((part) => part.isForSale === true);
   },
 
