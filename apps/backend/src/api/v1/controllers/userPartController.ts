@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { getAuthenticatedClerkUserId } from "../middleware/clerkAuth";
 import { userPartService } from "../services/userPartService";
 import type { Part } from "../types/UserParts";
 
@@ -8,96 +9,56 @@ export const userPartController = {
     res.status(200).json(users);
   },
 
-  async getUserByName(
-    req: Request<{ userName: string }>,
-    res: Response
-  ): Promise<void> {
-    const user = await userPartService.getUserByName(req.params.userName);
-    if (!user) {
-      res.status(404).json({ error: "User not found" });
-      return;
-    }
-
+  async getCurrentUser(req: Request, res: Response): Promise<void> {
+    const clerkUserId = getAuthenticatedClerkUserId(req);
+    const user = await userPartService.getCurrentUser(clerkUserId);
     res.status(200).json(user);
   },
 
-  async getOrCreateUserByName(req: Request, res: Response): Promise<void> {
-    const { userName } = req.body as { userName?: unknown };
-    if (typeof userName !== "string" || !userName.trim()) {
-      res.status(400).json({ error: "User name is required" });
-      return;
-    }
-
-    const user = await userPartService.getOrCreateUserByName(userName);
-    res.status(200).json(user);
-  },
-
-  async createUser(req: Request, res: Response): Promise<void> {
-    const { userName } = req.body as { userName?: unknown };
-    if (typeof userName !== "string" || !userName.trim()) {
-      res.status(400).json({ error: "User name is required" });
-      return;
-    }
-
-    const user = await userPartService.createUser(userName);
-    res.status(201).json(user);
-  },
-
-  async addPartToUser(
-    req: Request<{ userName: string }>,
-    res: Response
-  ): Promise<void> {
+  async addPartToUser(req: Request, res: Response): Promise<void> {
+    const clerkUserId = getAuthenticatedClerkUserId(req);
+    const currentUser = await userPartService.getCurrentUser(clerkUserId);
     const part = req.body as Part;
     if (!part || typeof part.partName !== "string") {
       res.status(400).json({ error: "Part name is required" });
       return;
     }
 
-    const user = await userPartService.addPartToUser(
-      req.params.userName,
+    const updatedUser = await userPartService.addPartToUser(
+      String(currentUser.userId),
       part
     );
-    res.status(201).json(user);
-  },
-
-  async addListingToUser(
-    req: Request<{ userName: string }>,
-    res: Response
-  ): Promise<void> {
-    const part = req.body as Part;
-    if (!part || typeof part.partName !== "string") {
-      res.status(400).json({ error: "Part name is required" });
-      return;
-    }
-
-    const listing = await userPartService.addListingToUser(
-      req.params.userName,
-      part
-    );
-    res.status(201).json(listing);
+    res.status(201).json(updatedUser);
   },
 
   async removePartFromUser(
-    req: Request<{ userName: string; partId: string }>,
+    req: Request<{ partId: string }>,
     res: Response
   ): Promise<void> {
-    const user = await userPartService.removePartFromUser(
-      req.params.userName,
+    const clerkUserId = getAuthenticatedClerkUserId(req);
+    const currentUser = await userPartService.getCurrentUser(clerkUserId);
+    const updatedUser = await userPartService.removePartFromUser(
+      String(currentUser.userId),
       req.params.partId
     );
-    if (!user) {
+    if (!updatedUser) {
       res.status(404).json({ error: "Part not found for this user" });
       return;
     }
 
-    res.status(200).json(user);
+    res.status(200).json(updatedUser);
   },
 
   async removePartById(
     req: Request<{ partId: string }>,
     res: Response
   ): Promise<void> {
-    const removed = await userPartService.removePartById(req.params.partId);
+    const clerkUserId = getAuthenticatedClerkUserId(req);
+    const user = await userPartService.getCurrentUser(clerkUserId);
+    const removed = await userPartService.removePartById(
+      String(user.userId),
+      req.params.partId
+    );
     if (!removed) {
       res.status(404).json({ error: "Part not found" });
       return;
@@ -110,10 +71,15 @@ export const userPartController = {
     req: Request<{ id: string }>,
     res: Response
   ): Promise<void> {
-    const part = await userPartService.updatePart({
-      ...(req.body as Part),
-      id: req.params.id,
-    });
+    const clerkUserId = getAuthenticatedClerkUserId(req);
+    const user = await userPartService.getCurrentUser(clerkUserId);
+    const part = await userPartService.updatePart(
+      {
+        ...(req.body as Part),
+        id: req.params.id,
+      },
+      String(user.userId)
+    );
     if (!part) {
       res.status(404).json({ error: "Part not found" });
       return;
@@ -123,9 +89,11 @@ export const userPartController = {
   },
 
   async togglePartSaleStatus(
-    req: Request<{ userName: string; partId: string }>,
+    req: Request<{ partId: string }>,
     res: Response
   ): Promise<void> {
+    const clerkUserId = getAuthenticatedClerkUserId(req);
+    const currentUser = await userPartService.getCurrentUser(clerkUserId);
     const { isForSale } = req.body as { isForSale?: unknown };
     if (typeof isForSale !== "boolean") {
       res.status(400).json({ error: "isForSale must be a boolean" });
@@ -133,7 +101,7 @@ export const userPartController = {
     }
 
     const user = await userPartService.togglePartSaleStatus(
-      req.params.userName,
+      String(currentUser.userId),
       req.params.partId,
       isForSale
     );
