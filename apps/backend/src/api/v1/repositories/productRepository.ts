@@ -10,6 +10,7 @@ interface ProductRepository {
   add(part: Part, userName: string): Promise<Part>;
   update(part: Part): Promise<Part | undefined>;
   remove(id: string): Promise<void>;
+  removeOwnedProduct(listingId: number, userId: string): Promise<boolean>;
 }
 
 const toListingId = (id: string): number | undefined => {
@@ -59,5 +60,39 @@ export const productRepository: ProductRepository = {
       prisma.favourite.deleteMany({ where: { listingId } }),
       prisma.listing.deleteMany({ where: { id: listingId } }),
     ]);
+  },
+  async removeOwnedProduct(
+    listingId: number,
+    userId: string
+  ): Promise<boolean> {
+
+    return prisma.$transaction(async (tx) => {
+
+      const listing = await tx.listing.findFirst({
+        where: {
+          id: listingId,
+          userId
+        }
+      });
+
+      if (!listing) {
+        return false;
+      }
+
+      await tx.favourite.deleteMany({
+        where: {
+          listingId
+        }
+      });
+
+      await tx.listing.delete({
+        where: {
+          id: listingId,
+          userId
+        }
+      });
+
+      return true;
+    });
   },
 };

@@ -46,7 +46,7 @@ function App() {
               <Route
                 path="add-auto-part"
                 element={
-                  <AddAutoPartPage sellerName={currentUser.userName} />
+                  <AddAutoPartPage />
                 }
               />
 
@@ -67,7 +67,7 @@ function App() {
               <Route
                 path="myParts/addPart"
                 element={
-                  <AddAutoPartPage sellerName={currentUser.userName} />
+                  <AddAutoPartPage />
                 }
               />
             </Route>

@@ -9,9 +9,12 @@ import {
 import type { ReactNode } from "react";
 
 
-const CONSENT_KEY = import.meta.env.VITE_CONSENT_KEY;
-const SEARCH_KEY = import.meta.env.VITE_SEARCH_KEY;
+const CONSENT_KEY =
+    import.meta.env.VITE_CONSENT_KEY || "autopartsx:consent";
 
+const SEARCH_KEY =
+    import.meta.env.VITE_SEARCH_KEY || "autopartsx:search";
+    
 interface StorageContextType {
   consent: boolean;
   searchTerm: string;

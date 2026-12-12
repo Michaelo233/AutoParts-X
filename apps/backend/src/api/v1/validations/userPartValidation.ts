@@ -30,6 +30,16 @@ export const validateUserNameParam = validateRequest(
   Joi.object({ userName: userNameSchema })
 );
 
+export const validateCreateOwnedListing = validateRequest(
+  Joi.object({
+    partName: Joi.string().trim().min(1).required(),
+    categoryId: Joi.string().trim().min(1).required(),
+    partDescription: Joi.string().trim().min(1).required(),
+    partPrice: Joi.number().strict().positive().required(),
+    partImage: Joi.string().allow("").required(),
+  })
+);
+
 export const validateAddPart = validateRequest(
   partSchema.append({ userName: userNameSchema })
 );

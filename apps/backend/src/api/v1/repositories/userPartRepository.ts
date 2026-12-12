@@ -2,6 +2,16 @@ import { prisma } from "../../../lib/prisma";
 import { listingToPart } from "./partMapper";
 import type { Part, User } from "../types/UserParts";
 
+// Data required to create a new part listing for a user. 
+export type CreateOwnedPart = Pick<
+  Part,
+  "partName" |
+  "categoryId" |
+  "partDescription" |
+  "partPrice" |
+  "partImage"
+>;
+
 const listingIncludes = {
   part: true,
   user: true,
@@ -59,10 +69,10 @@ const createListingForUser = async (userId: string, part: Part): Promise<Part> =
         isForSale: part.isForSale ?? true,
         ...(part.isFavorite
           ? {
-              favourites: {
-                create: { userId },
-              },
-            }
+            favourites: {
+              create: { userId },
+            },
+          }
           : {}),
       },
       include: { part: true, user: true, favourites: true },
@@ -134,6 +144,59 @@ export const userPartRepository = {
   async addListingToUser(userName: string, part: Part): Promise<Part> {
     const user = await userPartRepository.getOrCreateUserByName(userName);
     return createListingForUser(String(user.userId), part);
+  },
+
+  async createOwnedListing(
+    userId: string,
+    userName: string,
+    part: CreateOwnedPart
+  ): Promise<Part> {
+
+    const listing = await prisma.$transaction(async (tx) => {
+
+      // Synchronize the Clerk user with PostgreSQL.
+      await tx.user.upsert({
+        where: {
+          userId
+        },
+        update: {},
+        create: {
+          userId,
+          userName
+        }
+      });
+
+      // Create the product and associate it with the owner.
+      return tx.listing.create({
+        data: {
+          user: {
+            connect: {
+              userId
+            }
+          },
+
+          part: {
+            create: {
+              partName: part.partName.trim(),
+              category: {
+                connect: {
+                  categoryId: part.categoryId
+                }
+              }
+            }
+          },
+
+          description: part.partDescription.trim(),
+          price: part.partPrice,
+          partImage: part.partImage,
+          isForSale: true
+        },
+
+        include: listingIncludes
+      });
+    });
+
+    return listingToPart(listing);
   },
 
   async removePartFromUser(

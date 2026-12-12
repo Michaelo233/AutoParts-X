@@ -15,8 +15,9 @@ export const useFavourites = () => {
     const [error, setError] =
         useState<string | null>(null);
 
-    // GET - Retrieve the user's favourites
+    // Retrieve the authenticated user's favourites.
     useEffect(() => {
+
         let cancelled = false;
 
         setFavourites([]);
@@ -45,7 +46,7 @@ export const useFavourites = () => {
                     setFavourites(data);
                 }
 
-            } catch (error) {
+            } catch (error: unknown) {
 
                 if (!cancelled) {
                     setError(
@@ -71,7 +72,7 @@ export const useFavourites = () => {
 
     }, [getToken, isSignedIn, isLoaded, userId]);
 
-    // Check whether a product is already saved
+    // Check whether a product is already saved.
     const isFavourite = (listingId: number): boolean => {
 
         return Boolean(isSignedIn) && favourites.some(
@@ -79,7 +80,7 @@ export const useFavourites = () => {
         );
     };
 
-    // POST or DELETE - Add or remove a favourite
+    // Add or remove a favourite.
     const toggleFavourite = async (
         listingId: number
     ): Promise<void> => {
@@ -89,6 +90,7 @@ export const useFavourites = () => {
         }
 
         try {
+
             setLoading(true);
             setError(null);
 
@@ -104,7 +106,6 @@ export const useFavourites = () => {
 
             if (isFavourite(listingId)) {
 
-                // Remove favourite
                 await favouriteService.removeFavourite(
                     token,
                     listingId
@@ -118,7 +119,6 @@ export const useFavourites = () => {
 
             } else {
 
-                // Add favourite
                 const favourite =
                     await favouriteService.addFavourite(
                         token,
@@ -131,7 +131,7 @@ export const useFavourites = () => {
                 ]);
             }
 
-        } catch (error) {
+        } catch (error: unknown) {
 
             setError(
                 error instanceof Error

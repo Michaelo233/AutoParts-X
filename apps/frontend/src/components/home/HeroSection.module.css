@@ -18,7 +18,9 @@
 
 /* Left-aligned content container */
 .heroContainer {
+    width: 100%;
     max-width: 650px;
+    min-width: 0;
     color: #ffffff;
     text-align: left; 
     display: flex;

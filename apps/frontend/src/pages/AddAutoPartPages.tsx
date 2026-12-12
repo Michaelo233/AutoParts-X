@@ -1,32 +1,66 @@
+import { Show, SignInButton, useAuth } from "@clerk/react";
 
 import AddAutoPartsForm from "../components/parts/catalog/AddAutoPartForm";
-import { useAutoPartCatalog } from "../context/AutoPartCatalogContext";
 import categoryData from "../data/autoPartCategories.json";
+import { productService } from "../services/productService";
 import type { NewCatalogPart } from "../types/Catalog";
 
-interface AddAutoPartPageProps {
-  sellerName?: string;
-}
+export default function AddAutoPartPage() {
 
-export default function AddAutoPartPage({
-  sellerName = "Michael",
-}: AddAutoPartPageProps) {
-  const { addPart } = useAutoPartCatalog();
+  const { userId, getToken, isLoaded } = useAuth();
 
   const categories = categoryData.map(category => ({
     id: category.CategoryId,
     categoryName: category.categoryName,
   }));
 
-  const handleAddAutoPart = (part: NewCatalogPart, inputSellerName: string): void => {
-    addPart(part, inputSellerName || sellerName);
+  const handleAddAutoPart = async (
+    part: NewCatalogPart
+  ): Promise<void> => {
+
+    if (!userId) {
+      throw new Error("Please sign in first.");
+    }
+
+    const token = await getToken();
+
+    if (!token) {
+      throw new Error("Authentication required.");
+    }
+
+    await productService.createOwnedPart(part, token);
   };
 
+  if (!isLoaded) {
+    return <p>Loading...</p>;
+  }
+
   return (
-    <AddAutoPartsForm
-      categories={categories}
-      defaultUserName={sellerName}
-      onAddAutoPart={handleAddAutoPart}
-    />
+    <>
+      <Show when="signed-in">
+
+        <AddAutoPartsForm
+          key={userId}
+          categories={categories}
+          onAddAutoPart={handleAddAutoPart}
+        />
+
+      </Show>
+
+      <Show when="signed-out">
+
+        <section>
+          <h2>Sign in to add an auto part</h2>
+
+          <p>Please sign in to create a product listing.</p>
+
+          <SignInButton mode="modal">
+            <button type="button">Sign In</button>
+          </SignInButton>
+
+        </section>
+
+      </Show>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import type { Part, User } from "../types/UserParts";
+import type { NewCatalogPart } from "../types/Catalog";
 
 // API endpoint used to persist user and part data through the backend.
 const baseURL = import.meta.env.VITE_API_BASE_URL;
@@ -31,8 +32,8 @@ const cacheUser = (user: User): User => {
     index < 0
       ? [...users, cloneUser(user)]
       : users.map((item, itemIndex) =>
-          itemIndex === index ? cloneUser(user) : item
-        );
+        itemIndex === index ? cloneUser(user) : item
+      );
   notifyListeners();
   return cloneUser(user);
 };
@@ -118,6 +119,40 @@ export const userPartRepository = {
       }
     );
     return cacheUser(await readJSON<User>(response));
+  },
+
+  createOwnedListing: async (
+    part: NewCatalogPart,
+    token: string
+  ): Promise<Part> => {
+
+    const response = await fetch(
+      `${endpoint}/me/listings`,
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+
+        body: JSON.stringify({
+          partName: part.partName,
+          categoryId: part.categoryId,
+          partDescription: part.description,
+          partPrice: part.price,
+          partImage: part.imageUrl,
+        }),
+      }
+    );
+
+    const savedPart = await readJSON<Part>(response);
+
+    // Refresh the catalogue after creating a product.
+    void userPartRepository.refreshUsers()
+      .catch(console.error);
+
+    return savedPart;
   },
 
   // Remove a part from one user and cache the updated user record.

@@ -73,21 +73,22 @@ export const productRepository = {
     return response.json();
   },
 
-  async remove(id: string): Promise<void> {
-    const users = await userPartRepository.refreshUsers();
+  async remove(id: string, token: string): Promise<void> {
 
-    for (const user of users) {
-      const part = user.partsOwned.find(
-        (item) => item.id === id
+      const response = await fetch(
+          `${baseURL}/api/v1/products/${encodeURIComponent(id)}`,
+          {
+              method: "DELETE",
+              headers: {
+                  Authorization: `Bearer ${token}`
+              }
+          }
       );
 
-      if (part) {
-        await userPartRepository.removePartFromUser(
-          user.userName,
-          part.partId
-        );
-        return;
+      if (!response.ok) {
+          throw new Error(
+              `Unable to delete product: ${response.status}`
+          );
       }
-    }
   },
-};
+}

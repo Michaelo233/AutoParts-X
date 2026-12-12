@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useState, useRef } from "react";
 import type { ChangeEvent, SyntheticEvent } from "react";
 import { PART_PRESETS } from "../../../data/partPresets";
 import type { NewCatalogPart } from "../../../types/Catalog";
@@ -12,47 +11,55 @@ interface CategoryOption {
 
 interface AddAutoPartsFormProps {
   categories: CategoryOption[];
-  defaultUserName?: string;
-  onAddAutoPart: (part: NewCatalogPart, sellerName: string) => void;
+  onAddAutoPart: (part: NewCatalogPart) => Promise<void>;
 }
 
 export default function AddAutoPartsForm({
   categories,
-  defaultUserName = "Michael",
   onAddAutoPart,
 }: AddAutoPartsFormProps) {
-  const [sellerName, setSellerName] = useState(defaultUserName);
+
   const [partName, setPartName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [isReadingImage, setIsReadingImage] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("");
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  // Handle image upload.
   const handleImageUpload = (
     event: ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.target.files?.[0];
 
+    setImageUrl("");
+    setError("");
+
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setImageUrl("");
       setError("Please upload a valid image.");
+      event.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setImageUrl("");
       setError("Image must be 5 MB or smaller.");
+      event.target.value = "";
       return;
     }
 
     const reader = new FileReader();
+
     setIsReadingImage(true);
+
     reader.onload = () => {
+
       if (typeof reader.result !== "string") {
         setImageUrl("");
         setError("Unable to read the selected image.");
@@ -64,18 +71,29 @@ export default function AddAutoPartsForm({
       setError("");
       setIsReadingImage(false);
     };
+
     reader.onerror = () => {
       setImageUrl("");
       setError("Unable to read the selected image.");
       setIsReadingImage(false);
+
+      if (imageInputRef.current) {
+        imageInputRef.current.value = "";
+      }
     };
+
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (
+  // Validate and submit the new product.
+  const handleSubmit = async (
     event: SyntheticEvent<HTMLFormElement>
-  ) => {
+  ): Promise<void> => {
+
     event.preventDefault();
+
+    if (isSubmitting) return;
+
     setError("");
     setSuccessMessage("");
 
@@ -84,13 +102,7 @@ export default function AddAutoPartsForm({
       return;
     }
 
-    const trimmedSeller = sellerName.trim();
     const numericPrice = Number(price);
-
-    if (!trimmedSeller) {
-      setError("Seller username is required.");
-      return;
-    }
 
     if (!partName.trim()) {
       setError("Please select a part name.");
@@ -104,10 +116,7 @@ export default function AddAutoPartsForm({
       return;
     }
 
-    if (
-      !Number.isFinite(numericPrice) ||
-      numericPrice <= 0
-    ) {
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
       setError("Enter a valid price.");
       return;
     }
@@ -142,45 +151,58 @@ export default function AddAutoPartsForm({
       isFavourite: false,
     };
 
-    onAddAutoPart(newPart, trimmedSeller);
+    setIsSubmitting(true);
 
-    setSuccessMessage("Part added successfully.");
-    setPartName("");
-    setPrice("");
-    setDescription("");
-    setImageUrl("");
-    setSelectedCategory("");
-    setSellerName(trimmedSeller);
+    try {
+
+      // Wait until the backend successfully saves the product.
+      await onAddAutoPart(newPart);
+
+      setSuccessMessage("Part added successfully.");
+
+      // Reset the form after successful submission.
+      setPartName("");
+      setPrice("");
+      setDescription("");
+      setImageUrl("");
+      setSelectedCategory("");
+
+      if (imageInputRef.current) {
+        imageInputRef.current.value = "";
+      }
+
+    } catch (error: unknown) {
+
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to add the product. Please try again."
+      );
+
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <main className={styles.pageContainer}>
+
       <header className={styles.headerSection}>
         <p className={styles.eyebrow}>AUTO PARTS</p>
-        <h1 className={styles.sectionHeading}>Add a New Part</h1>
+
+        <h1 className={styles.sectionHeading}>
+          Add a New Part
+        </h1>
       </header>
 
       <section className={styles.formContainer}>
+
         <form
           className={styles.form}
           onSubmit={handleSubmit}
         >
-          <label
-            htmlFor="sellerName"
-            className={styles.label}
-          >
-            Username
-          </label>
 
-          <input
-            id="sellerName"
-            type="text"
-            value={sellerName}
-            onChange={event => setSellerName(event.target.value)}
-            className={styles.input}
-            placeholder="Enter the seller name"
-            required
-          />
+          {/* Part Name */}
 
           <label
             htmlFor="partName"
@@ -194,12 +216,15 @@ export default function AddAutoPartsForm({
             value={partName}
             onChange={event => {
               const selectedPartName = event.target.value;
+
               setPartName(selectedPartName);
+
               setSelectedCategory(
                 PART_PRESETS[selectedPartName]?.categoryId ?? ""
               );
             }}
             className={styles.input}
+            disabled={isSubmitting}
             required
           >
             <option value="">Select a part</option>
@@ -210,6 +235,8 @@ export default function AddAutoPartsForm({
               </option>
             ))}
           </select>
+
+          {/* Category */}
 
           <label
             htmlFor="category"
@@ -225,6 +252,7 @@ export default function AddAutoPartsForm({
               setSelectedCategory(event.target.value)
             }
             className={styles.input}
+            disabled={isSubmitting}
             required
           >
             <option value="">Select a category</option>
@@ -238,6 +266,8 @@ export default function AddAutoPartsForm({
               </option>
             ))}
           </select>
+
+          {/* Price */}
 
           <label
             htmlFor="price"
@@ -256,8 +286,11 @@ export default function AddAutoPartsForm({
               setPrice(event.target.value)
             }
             className={styles.input}
+            disabled={isSubmitting}
             required
           />
+
+          {/* Description */}
 
           <label
             htmlFor="description"
@@ -273,8 +306,11 @@ export default function AddAutoPartsForm({
               setDescription(event.target.value)
             }
             className={styles.input}
+            disabled={isSubmitting}
             required
           />
+
+          {/* Part Image */}
 
           <label
             htmlFor="image"
@@ -284,26 +320,65 @@ export default function AddAutoPartsForm({
           </label>
 
           <input
+            ref={imageInputRef}
             id="image"
             type="file"
             accept="image/*"
             onChange={handleImageUpload}
             className={styles.input}
+            disabled={isSubmitting || isReadingImage}
           />
 
-          {error && (
-            <p role="alert" className={styles.errorMessage}>{error}</p>
+          {/* Image Preview */}
+
+          {imageUrl && (
+            <img
+              src={imageUrl}
+              alt="Auto part preview"
+              style={{
+                width: "180px",
+                height: "180px",
+                objectFit: "contain",
+                borderRadius: "8px",
+              }}
+            />
           )}
 
+          {/* Error Message */}
+
+          {error && (
+            <p
+              role="alert"
+              className={styles.errorMessage}
+            >
+              {error}
+            </p>
+          )}
+
+          {/* Success Message */}
+
           {successMessage && (
-            <p role="status" className={styles.successMessage}>
+            <p
+              role="status"
+              className={styles.successMessage}
+            >
               {successMessage}
             </p>
           )}
 
-          <button type="submit" disabled={isReadingImage}>
-            {isReadingImage ? "Loading image..." : "Add Auto Part"}
+          {/* Submit Button */}
+
+          <button
+            type="submit"
+            disabled={isReadingImage || isSubmitting}
+          >
+            {isReadingImage
+              ? "Loading image..."
+              : isSubmitting
+                ? "Adding part..."
+                : "Add Auto Part"}
           </button>
+
         </form>
       </section>
     </main>

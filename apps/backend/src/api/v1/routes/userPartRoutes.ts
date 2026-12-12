@@ -8,6 +8,7 @@ import {
   validateUpdatePart,
   validateUserName,
   validateUserNameParam,
+  validateCreateOwnedListing,
 } from "../validations/userPartValidation";
 
 /**
@@ -152,6 +153,12 @@ userPartRouter.post(
   "/users/create",
   validateUserName,
   userPartController.createUser
+);
+
+userPartRouter.post(
+  "/me/listings",
+  validateCreateOwnedListing,
+  userPartController.createOwnedListing
 );
 
 /**
