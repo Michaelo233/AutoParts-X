@@ -1,5 +1,6 @@
 import type { Part } from "../types/UserParts";
 import { productRepository } from "../repositories/productRepository";
+import type { GetClerkToken } from "../repositories/apiAuth";
 
 export const productService = {
   async getPartsForSale(): Promise<Part[]> {
@@ -11,21 +12,26 @@ export const productService = {
     return productRepository.getById(id);
   },
 
-  async addPart(part: Part, userName: string): Promise<Part> {
-    return productRepository.add(part, userName);
+  async addPart(
+    part: Part,
+    _userName: string,
+    getToken: GetClerkToken
+  ): Promise<Part> {
+    return productRepository.add(part, getToken);
   },
 
   async updateProductPrice(
     part: Part,
-    price: number
+    price: number,
+    getToken: GetClerkToken
   ): Promise<Part | undefined> {
     return productRepository.update({
       ...part,
       partPrice: price,
-    });
+    }, getToken);
   },
 
-  async removePart(id: string): Promise<void> {
-    await productRepository.remove(id);
+  async removePart(id: string, getToken: GetClerkToken): Promise<void> {
+    await productRepository.remove(id, getToken);
   },
 };
