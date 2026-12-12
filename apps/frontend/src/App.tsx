@@ -18,7 +18,7 @@ import VehicleModels from "./pages/VehicleModels";
 function App() {
   const {
     currentUser,
-    users,
+    loading,
     error,
     handleRemovePart,
     handleToggleForSale,
@@ -44,7 +44,11 @@ function App() {
             <Route
               path="add-auto-part"
               element={
-                <AddAutoPartPage sellerName={currentUser.userName} />
+                <AddAutoPartPage
+                  sellerName={currentUser?.userName ?? ""}
+                  loading={loading}
+                  error={error}
+                />
               }
             />
 
@@ -53,7 +57,7 @@ function App() {
               element={
                 <MyParts
                   user={currentUser}
-                  users={users}
+                  loading={loading}
                   error={error}
                   onRemovePart={handleRemovePart}
                   onToggleSale={handleToggleForSale}
@@ -65,7 +69,11 @@ function App() {
             <Route
               path="myParts/addPart"
               element={
-                <AddAutoPartPage sellerName={currentUser.userName} />
+                <AddAutoPartPage
+                  sellerName={currentUser?.userName ?? ""}
+                  loading={loading}
+                  error={error}
+                />
               }
             />
           </Route>
