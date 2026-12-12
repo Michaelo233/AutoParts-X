@@ -7,6 +7,9 @@ import {
   validateRemovePartFromUser,
   validateTogglePartSaleStatus,
   validateUpdatePart,
+  validateUserName,
+  validateUserNameParam,
+  validateCreateOwnedListing,
 } from "../validations/userPartValidation";
 
 const userPartRouter = Router();
@@ -41,6 +44,12 @@ userPartRouter.get(
   "/users/me",
   requireClerkAuth,
   userPartController.getCurrentUser
+);
+
+userPartRouter.post(
+  "/me/listings",
+  validateCreateOwnedListing,
+  userPartController.createOwnedListing
 );
 
 /**

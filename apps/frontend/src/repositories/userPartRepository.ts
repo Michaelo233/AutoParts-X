@@ -1,9 +1,10 @@
-import type { Part, User } from "../types/UserParts";
 import {
   clerkAuthorizationHeaders,
   getApiErrorMessage,
   type GetClerkToken,
 } from "./apiAuth";
+import type { Part, User } from "../types/UserParts";
+import type { NewCatalogPart } from "../types/Catalog";
 
 const baseURL = import.meta.env.VITE_API_BASE_URL;
 const endpoint = `${baseURL}/api/addPart`;
@@ -21,13 +22,11 @@ const cloneUser = (user: User): User => ({
 const notifyListeners = (): void => {
   listeners.forEach((listener) => listener());
 };
-
 const cacheUsers = (nextUsers: User[]): User[] => {
   users = nextUsers.map(cloneUser);
   notifyListeners();
   return userPartRepository.getUsers();
 };
-
 async function readJSON<T>(response: Response): Promise<T> {
   if (!response.ok) {
     throw new Error(await getApiErrorMessage(response));
@@ -86,10 +85,46 @@ export const userPartRepository = {
     return updatedUser;
   },
 
+  createOwnedListing: async (
+    part: NewCatalogPart,
+    token: string
+  ): Promise<Part> => {
+
+    const response = await fetch(
+      `${endpoint}/me/listings`,
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+
+        body: JSON.stringify({
+          partName: part.partName,
+          categoryId: part.categoryId,
+          partDescription: part.description,
+          partPrice: part.price,
+          partImage: part.imageUrl,
+        }),
+      }
+    );
+
+    const savedPart = await readJSON<Part>(response);
+
+    // Refresh the catalogue after creating a product.
+    void userPartRepository.refreshUsers()
+      .catch(console.error);
+
+    return savedPart;
+  },
+
+  // Remove a listing by ID using the authenticated session.
   removePartById: async (
     listingId: string,
     getToken: GetClerkToken
   ): Promise<boolean> => {
+
     const response = await fetch(
       `${endpoint}/${encodeURIComponent(listingId)}`,
       {
@@ -97,8 +132,13 @@ export const userPartRepository = {
         headers: await clerkAuthorizationHeaders(getToken),
       }
     );
+
     const result = await readJSON<{ removed: boolean }>(response);
-    if (result.removed) await userPartRepository.refreshUsers();
+
+    if (result.removed) {
+      await userPartRepository.refreshUsers();
+    }
+
     return result.removed;
   },
 

@@ -1,7 +1,9 @@
-import type { Request, Response } from "express";
-import { getAuthenticatedClerkUserId } from "../middleware/clerkAuth";
+import type { Request, Response, NextFunction } from "express";
+import { getAuth } from "@clerk/express";
 import { userPartService } from "../services/userPartService";
 import type { Part } from "../types/UserParts";
+import { CreateOwnedPart } from "../repositories/userPartRepository";
+import { getAuthenticatedClerkUserId } from "../middleware/clerkAuth";
 
 export const userPartController = {
   async getAllUsers(_req: Request, res: Response): Promise<void> {
@@ -30,7 +32,36 @@ export const userPartController = {
     );
     res.status(201).json(updatedUser);
   },
+  // Create a product for the authenticated Clerk user.
+  async createOwnedListing(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
 
+    try {
+      const { userId } = getAuth(req);
+
+      if (!userId) {
+        res.status(401).json({
+          message: "Authentication required.",
+        });
+        return;
+      }
+
+      const part = req.body as CreateOwnedPart;
+
+      const listing = await userPartService.createOwnedListing(
+        userId,
+        part
+      );
+
+      res.status(201).json(listing);
+
+    } catch (error: unknown) {
+      next(error);
+    }
+  },
   async removePartFromUser(
     req: Request<{ partId: string }>,
     res: Response

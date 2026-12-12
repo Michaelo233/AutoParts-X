@@ -1,5 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Show, SignInButton, useAuth } from "@clerk/react";
 import { useProductSearch } from "../hooks/useAutoPartSearch";
+import { useFavourites } from "../hooks/useFavourites";
+import { productService } from "../services/productService";
 import styles from "./AutoPartPage.module.css";
 
 /**
@@ -10,16 +13,48 @@ interface AutoPartPageProps {
   searchTerm: string;
 }
 
+
 /**
- * AutoPartPage
- *
- * Retrieves and displays available auto parts
- * from the backend API.
+ * Reset personal state when the authenticated
+ * user's session changes.
  */
-export default function AutoPartPage({
+export default function AutoPartPage(props: AutoPartPageProps) {
+  const { sessionId } = useAuth();
+
+  return (
+    <AutoPartContent
+      key={sessionId ?? "guest"}
+      {...props}
+    />
+  );
+}
+
+/**
+ * Retrieves and displays available auto parts.
+ * Allows authenticated users to manage favourites
+ * and delete their own products.
+ */
+function AutoPartContent({
   searchTerm,
 }: AutoPartPageProps) {
 
+  // Clerk authentication.
+  const { userId, getToken, isLoaded } = useAuth();
+
+  useEffect(() => {
+      if (isLoaded) {
+          console.log("Authenticated Clerk user:", userId);
+      }
+  }, [isLoaded, userId]);
+
+  // Manage product deletion state.
+  const [deletingId, setDeletingId] =
+    useState<string | null>(null);
+
+  const [deleteError, setDeleteError] =
+    useState<string | null>(null);
+
+  // Manage product search.
   const {
     results,
     searchParts,
@@ -27,21 +62,90 @@ export default function AutoPartPage({
     error,
   } = useProductSearch();
 
+  // Manage authenticated user favourites.
+  const {
+    isFavourite,
+    toggleFavourite,
+    loading: favouriteLoading,
+    error: favouriteError,
+  } = useFavourites();
+
   // Retrieve products when the search term changes.
   useEffect(() => {
     void searchParts(searchTerm);
   }, [searchTerm, searchParts]);
 
+  /**
+   * Delete a product owned by the authenticated user.
+   */
+  const handleDelete = async (
+    id: string,
+    ownerId: string
+  ) => {
+
+    // Verify authentication and ownership.
+    if (!userId || userId !== ownerId) {
+      setDeleteError(
+        "You can only delete your own products."
+      );
+      return;
+    }
+
+    if (deletingId !== null) return;
+
+    // Confirm deletion.
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this product?"
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(id);
+    setDeleteError(null);
+
+    try {
+
+      // Retrieve the authenticated Clerk session token.
+      const token = await getToken();
+
+      if (!token) {
+        throw new Error("Authentication required.");
+      }
+
+      // Delete the product through the service.
+      await productService.removePart(id, token);
+
+      // Refresh the product list.
+      await searchParts(searchTerm);
+
+    } catch (error: unknown) {
+
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete product."
+      );
+
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <main className={styles.pageContainer}>
 
+      {/* Page heading */}
       <header className={styles.headerSection}>
-        <p className={styles.eyebrow}>AUTO PARTS</p>
+
+        <p className={styles.eyebrow}>
+          AUTO PARTS
+        </p>
 
         <h1 className={styles.sectionHeading}>
           Find the Right Part for Your Vehicle
         </h1>
 
+        {/* Search results summary */}
         {searchTerm.trim() && !loading && !error && (
           <p role="status">
             Search results for: <strong>{searchTerm}</strong>
@@ -52,6 +156,7 @@ export default function AutoPartPage({
               : "parts found"}
           </p>
         )}
+
       </header>
 
       {/* Loading state */}
@@ -61,10 +166,24 @@ export default function AutoPartPage({
         </p>
       )}
 
-      {/* Error state */}
+      {/* Product search error */}
       {!loading && error && (
         <p role="alert">
           {error}
+        </p>
+      )}
+
+      {/* Favourite error */}
+      {favouriteError && (
+        <p role="alert">
+          {favouriteError}
+        </p>
+      )}
+
+      {/* Product deletion error */}
+      {deleteError && (
+        <p role="alert">
+          {deleteError}
         </p>
       )}
 
@@ -79,82 +198,161 @@ export default function AutoPartPage({
 
       {/* Product cards */}
       {!loading && !error && results.length > 0 && (
+
         <section className={styles.cardGrid}>
 
-          {results.map((part) => (
-            <article
-              key={part.id}
-              className={styles.productCard}
-            >
+          {results.map((part) => {
 
-              <div className={styles.imageWrapper}>
-                {part.partImage && (
-                  <img
-                    src={part.partImage}
-                    alt={part.partName}
-                    className={styles.cardImage}
-                  />
-                )}
-              </div>
+            const listingId = Number(part.id);
+            const saved = isFavourite(listingId);
 
-              <div className={styles.cardContent}>
+            // Check whether the current user owns this product.
+            const isOwner =
+              Boolean(userId) &&
+              userId === String(part.userId);
 
-                <div className={styles.categoryHeader}>
-                  <span className={styles.categoryTag}>
-                    {part.userName ?? "Unknown seller"}
-                  </span>
+              console.log("Product ownership:", {
+                  product: part.partName,
+                  listingId: part.id,
+                  ownerId: part.userId,
+                  authenticatedUserId: userId,
+                  isOwner: isOwner
+              });
 
-                  <span className={styles.newBadge}>
-                    New
-                  </span>
+
+            return (
+
+              <article
+                key={part.id}
+                className={styles.productCard}
+              >
+
+                {/* Product image */}
+                <div className={styles.imageWrapper}>
+
+                  {part.partImage && (
+                    <img
+                      src={part.partImage}
+                      alt={part.partName}
+                      className={styles.cardImage}
+                      loading="lazy"
+                    />
+                  )}
+
                 </div>
 
-                <h2 className={styles.cardTitle}>
-                  {part.partName}
-                </h2>
+                {/* Product information */}
+                <div className={styles.cardContent}>
 
-                <p className={styles.compatibilityText}>
-                  {part.partDescription}
-                </p>
+                  {/* Product badge */}
+                  <div className={styles.categoryHeader}>
+                    <span className={styles.newBadge}>
+                      New
+                    </span>
+                  </div>
 
-                <div className={styles.cardFooter}>
+                  {/* Product name */}
+                  <h2 className={styles.cardTitle}>
+                    {part.partName}
+                  </h2>
 
-                  <span className={styles.price}>
-                    ${part.partPrice.toFixed(2)}
-                  </span>
+                  {/* Product description */}
+                  <p className={styles.compatibilityText}>
+                    {part.partDescription}
+                  </p>
 
-                  <div className={styles.buttonGroup}>
-                    <button
-                      type="button"
-                      disabled
-                      aria-label={
-                        part.isFavorite
-                          ? "Favourite"
-                          : "Not a favourite"
-                      }
-                      aria-pressed={part.isFavorite ?? false}
-                    >
-                      {part.isFavorite ? "★" : "☆"}
-                    </button>
+                  {/* Product price and actions */}
+                  <div className={styles.cardFooter}>
 
-                    <button
-                      type="button"
-                      className={styles.deleteBtn}
-                      disabled
-                      aria-label={`Delete ${part.partName}`}
-                    >
-                      🗑️
-                    </button>
+                    <span className={styles.price}>
+                      ${part.partPrice.toFixed(2)}
+                    </span>
+
+                    <div className={styles.buttonGroup}>
+
+                      {/* Authenticated users can save favourites */}
+                      <Show when="signed-in">
+
+                        <button
+                          type="button"
+                          className={styles.favouriteBtn}
+                          disabled={
+                            favouriteLoading ||
+                            deletingId !== null
+                          }
+                          aria-label={
+                            saved
+                              ? "Remove from favourites"
+                              : "Add to favourites"
+                          }
+                          aria-pressed={saved}
+                          title={
+                            saved
+                              ? "Remove from favourites"
+                              : "Add to favourites"
+                          }
+                          onClick={() =>
+                            void toggleFavourite(listingId)
+                          }
+                        >
+                          {saved ? "★" : "☆"}
+                        </button>
+
+                      </Show>
+
+                      {/* Guests must sign in first */}
+                      <Show when="signed-out">
+
+                        <SignInButton mode="modal">
+
+                          <button
+                            type="button"
+                            className={styles.favouriteBtn}
+                            aria-label="Sign in to save favourites"
+                            title="Sign in to save favourites"
+                          >
+                            ☆
+                          </button>
+
+                        </SignInButton>
+
+                      </Show>
+
+                      {/* Only authenticated owners can delete */}
+                      <Show when="signed-in">
+
+                        {isOwner && (
+                          <button
+                            type="button"
+                            className={styles.deleteButton}
+                            disabled={deletingId !== null}
+                            onClick={() =>
+                              void handleDelete(
+                                part.id,
+                                String(part.userId)
+                              )
+                            }
+                            title="Delete your product"
+                          >
+                            {deletingId === part.id ? "..." : "🗑️"}
+                          </button>
+                        )}
+
+                      </Show>
+
+                    </div>
+
                   </div>
 
                 </div>
 
-              </div>
+              </article>
 
-            </article>
-          ))}
+            );
+          })}
 
         </section>
+
       )}
 
     </main>

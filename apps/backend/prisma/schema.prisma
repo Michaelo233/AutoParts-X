@@ -14,11 +14,12 @@ datasource db {
 }
 
 model User {
-  userId      String      @id
-  userName    String
-  clerkUserId String?     @unique
-  listings    Listing[]
-  favourites  Favourite[]
+  userId         String         @id
+  userName       String
+  clerkUserId    String?        @unique
+  listings       Listing[]
+  favourites     Favourite[]
+  recentSearches RecentSearch[]
 }
 
 model Category {
@@ -56,6 +57,15 @@ model Favourite {
   listing   Listing @relation(fields: [listingId], references: [id])
 
   @@id([userId, listingId])
+}
+
+model RecentSearch {
+  id         Int      @id @default(autoincrement())
+  userId     String
+  searchTerm String
+  searchedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [userId])
 }
 
 // Records historical price changes for product listings.

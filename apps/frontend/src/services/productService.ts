@@ -1,11 +1,16 @@
 import type { Part } from "../types/UserParts";
-import { productRepository } from "../repositories/productRepository";
+import type { NewCatalogPart } from "../types/Catalog";
 import type { GetClerkToken } from "../repositories/apiAuth";
 
+import { productRepository } from "../repositories/productRepository";
+import { userPartRepository } from "../repositories/userPartRepository";
+
 export const productService = {
+
   async getPartsForSale(): Promise<Part[]> {
     const parts = await productRepository.getAll();
-    return parts.filter((part) => part.isForSale === true);
+
+    return parts.filter(part => part.isForSale === true);
   },
 
   async getPartById(id: string): Promise<Part | undefined> {
@@ -20,6 +25,14 @@ export const productService = {
     return productRepository.add(part, getToken);
   },
 
+  // Create a product for the authenticated user.
+  async createOwnedPart(
+    part: NewCatalogPart,
+    token: string
+  ): Promise<Part> {
+    return userPartRepository.createOwnedListing(part, token);
+  },
+
   async updateProductPrice(
     part: Part,
     price: number,
@@ -31,7 +44,11 @@ export const productService = {
     }, getToken);
   },
 
-  async removePart(id: string, getToken: GetClerkToken): Promise<void> {
-    await productRepository.remove(id, getToken);
+  // Delete an authenticated user's product.
+  async removePart(
+    id: string,
+    token: string
+  ): Promise<void> {
+    await productRepository.remove(id, token);
   },
 };
