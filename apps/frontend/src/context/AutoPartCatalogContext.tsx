@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useAuth } from "@clerk/react";
 
 import { userPartRepository } from "../repositories/userPartRepository";
 
@@ -49,7 +50,7 @@ interface CatalogContextValue {
   addPart: (
     part: NewCatalogPart,
     category: string
-  ) => void;
+  ) => Promise<void>;
 
   removePart: (partId: string) => void;
 }
@@ -145,6 +146,7 @@ export function AutoPartCatalogProvider({
 }: {
   children: ReactNode;
 }) {
+  const { getToken } = useAuth();
 
   const [catalog, setCatalog] =
     useState<CatalogGroup[]>(loadInitialCatalog);
@@ -184,15 +186,15 @@ export function AutoPartCatalogProvider({
   /**
    * Add a new auto part.
    */
-  const addPart = (
+  const addPart = async (
     newPart: NewCatalogPart,
     category: string
-  ): void => {
+  ): Promise<void> => {
 
     const selectedCategory = category.trim();
 
     if (!selectedCategory) {
-      return;
+      throw new Error("Seller profile is required.");
     }
 
     const allParts = userPartRepository

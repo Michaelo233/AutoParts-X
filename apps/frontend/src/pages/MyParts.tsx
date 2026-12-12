@@ -1,99 +1,122 @@
-import React, { useMemo, useState } from 'react';
+import React from 'react';
+import { SignInButton, SignUpButton, useUser } from '@clerk/react';
 import type { Part, User } from '../types/UserParts';
 import styles from '../components/parts/my-parts/MyParts.module.css';
 import { PartCard } from '../components/parts/my-parts/PartCard';
 
-// Define the props for the MyParts component
-/* The MyPartsProps interface defines the expected props for the MyParts
- component
-  user: The current user whose parts are displayed. 
-  users: The list of all users. 
-  onRemovePart: A function to handle removing a part from the current user.
-  onToggleSale: A function to handle toggling the sale status of a part for the current user.
-  error: A string containing any error messages to display.
- */
 interface MyPartsProps {
-  user: User;
-  users: User[];
+  user: User | null;
+  loading: boolean;
   onRemovePart: (userName: string, partId: string) => Promise<boolean>;
   onToggleSale: (userName: string, partId: string, isForSale: boolean) => Promise<boolean>;
   onUpdatePrice: (part: Part, price: number) => Promise<boolean>;
   error: string | null;
 }
 
-// The MyParts component displays the parts owned by a user and allows searching
-//  for other users by name
 export const MyParts: React.FC<MyPartsProps> = ({
   user,
-  users,
+  loading,
   onRemovePart,
   onToggleSale,
   onUpdatePrice,
   error,
 }) => {
-  const [searchName, setSearchName] = useState('');
-  const [submittedName, setSubmittedName] = useState('');
+  const { user: clerkUser, isLoaded } = useUser();
 
-  const displayedUser = useMemo(() => {
-    if (!submittedName.trim()) {
-      return user;
-    }
+  if (!isLoaded) {
+    return (
+      <section className={styles.container}>
+        <h1 className={styles.title}>My Parts</h1>
+        <p className={styles.emptyMessage} role="status">Checking your account...</p>
+      </section>
+    );
+  }
 
-    // Find the user in the users array whose userName matches the submittedName (case-insensitive)
-    return users.find(
-      (item) => item.userName.trim().toLowerCase() === submittedName.trim().toLowerCase()
-    ) ?? null;
-  }, [submittedName, user, users]);
+  if (!clerkUser) {
+    return (
+      <section className={styles.container}>
+        <div className={styles.accessPrompt}>
+          <div className={styles.accessIcon} aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M7 10V7a5 5 0 0 1 10 0v3"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+              <rect
+                x="4.5"
+                y="10"
+                width="15"
+                height="11"
+                rx="2"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              />
+              <path
+                d="M12 14v3"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+          <p className={styles.accessEyebrow}>MEMBER AREA</p>
+          <h1 className={styles.accessTitle}>Your parts, all in one place</h1>
+          <p className={styles.accessCopy}>
+            Sign in to view and manage the parts linked to your account. New to
+            Auto Parts X? Create an account to get started.
+          </p>
+          <div className={styles.accessActions}>
+            <SignInButton mode="modal">
+              <button type="button" className={styles.accessSignIn}>
+                Sign In
+              </button>
+            </SignInButton>
+            <SignUpButton mode="modal">
+              <button type="button" className={styles.accessSignUp}>
+                Create an Account
+              </button>
+            </SignUpButton>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
-  // Handle the form submission for searching a user by name
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubmittedName(searchName.trim());
-  };
-
-  // Render the component
   return (
     <section className={styles.container}>
-      <form className={styles.filterBlock} onSubmit={handleSearch}>
-        <label htmlFor="userNameSearch">Enter your user name:</label>
-        <input
-          id="userNameSearch"
-          type="text"
-          value={searchName}
-          onChange={(e) => setSearchName(e.target.value)}
-          placeholder="Enter your user name"
-        />
-        <button type="submit" className={styles.searchButton}>Search</button>
-      </form>
+      <h1 className={styles.title}>My Parts</h1>
 
-      {/* Display any error messages if present */}
       {error && <p className={styles.emptyMessage} role="alert">{error}</p>}
 
-      {displayedUser ? (
+      {loading && <p className={styles.emptyMessage}>Loading your parts...</p>}
+
+      {!loading && !user && !error && (
+        <p className={styles.emptyMessage}>Your parts could not be loaded.</p>
+      )}
+
+      {!loading && user && (
         <>
-          <p className={styles.owner}>Owner: {displayedUser.userName}</p>
+          <p className={styles.owner}>Owner: {user.userName}</p>
 
-          <h1 className={styles.title}>My Parts</h1>
-
-          {displayedUser.partsOwned.length === 0 ? (
+          {user.partsOwned.length === 0 ? (
             <p className={styles.emptyMessage}>No parts available.</p>
           ) : (
             <div className={styles.grid}>
-              {displayedUser.partsOwned.map((part) => (
+              {user.partsOwned.map((part) => (
                 <PartCard
                   key={part.partId}
                   part={part}
-                  userName={displayedUser.userName}
+                  userName={user.userName}
                   onRemoveClick={onRemovePart}
                   onToggleSale={onToggleSale}
-                  onUpdatePrice={displayedUser.userId === user.userId ? onUpdatePrice : undefined}
+                  onUpdatePrice={onUpdatePrice}
                 />
               ))}
             </div>
           )}
         </>
-      ) : (
-        <p className={styles.emptyMessage}>No user found with that name.</p>
       )}
     </section>
   );

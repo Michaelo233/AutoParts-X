@@ -1,7 +1,6 @@
 import Joi from "joi";
 import { validateRequest } from "../middleware/validate";
 
-const userNameSchema = Joi.string().trim().min(1).required();
 const partIdSchema = Joi.number().integer().positive().required();
 
 const partSchema = Joi.object({
@@ -46,7 +45,6 @@ export const validateAddPart = validateRequest(
 
 export const validateRemovePartFromUser = validateRequest(
   Joi.object({
-    userName: userNameSchema,
     partId: Joi.string().trim().min(1).required(),
   })
 );
@@ -66,7 +64,6 @@ export const validateUpdatePart = validateRequest(
 
 export const validateTogglePartSaleStatus = validateRequest(
   Joi.object({
-    userName: userNameSchema,
     partId: Joi.string().trim().min(1).required(),
     isForSale: Joi.boolean().required(),
   })

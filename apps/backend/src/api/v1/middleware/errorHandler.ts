@@ -17,9 +17,12 @@ const errorHandler = (
 
     console.error(`Error: ${err.message} (Code: ${code})`);
 
-    res.status(statusCode).json(
-        errorResponse(`An unexpected error occured: ${code}`)
-    );
+    const message =
+        statusCode < 500
+            ? err.message
+            : "An unexpected server error occurred.";
+
+    res.status(statusCode).json(errorResponse(message, code));
 };
 
 export default errorHandler;

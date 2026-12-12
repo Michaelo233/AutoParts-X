@@ -1,9 +1,11 @@
 import { Show, SignInButton, useAuth } from "@clerk/react";
 
+import { Show, SignInButton, SignUpButton } from "@clerk/react";
 import AddAutoPartsForm from "../components/parts/catalog/AddAutoPartForm";
 import categoryData from "../data/autoPartCategories.json";
 import { productService } from "../services/productService";
 import type { NewCatalogPart } from "../types/Catalog";
+import styles from "../components/parts/catalog/AddAutoPartForm.module.css";
 
 export default function AddAutoPartPage() {
 

@@ -41,7 +41,7 @@ export function useProducts() {
   }, []);
 
   async function addProduct(part: Part, userName: string) {
-    await productService.addPart(part, userName);
+    await productService.addPart(part, userName, getToken);
     await loadProducts();
   }
 

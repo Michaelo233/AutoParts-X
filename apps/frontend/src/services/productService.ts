@@ -16,8 +16,12 @@ export const productService = {
     return productRepository.getById(id);
   },
 
-  async addPart(part: Part, userName: string): Promise<Part> {
-    return productRepository.add(part, userName);
+  async addPart(
+    part: Part,
+    _userName: string,
+    getToken: GetClerkToken
+  ): Promise<Part> {
+    return productRepository.add(part, getToken);
   },
 
   // Create a product for the authenticated user.
@@ -30,12 +34,13 @@ export const productService = {
 
   async updateProductPrice(
     part: Part,
-    price: number
+    price: number,
+    getToken: GetClerkToken
   ): Promise<Part | undefined> {
     return productRepository.update({
       ...part,
       partPrice: price,
-    });
+    }, getToken);
   },
 
   // Delete an authenticated user's product.

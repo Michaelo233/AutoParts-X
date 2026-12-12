@@ -13,24 +13,24 @@ export const userPartService = {
     return userPartRepository.getUsers();
   },
 
-  getUserByName(userName: string): Promise<User | null> {
-    return userPartRepository.getUserByName(userName);
+  getCurrentUser(clerkUserId: string): Promise<User> {
+    return clerkUserService.getOrLinkUser(clerkUserId);
   },
 
-  getOrCreateUserByName(userName: string): Promise<User> {
-    return userPartRepository.getOrCreateUserByName(userName);
+  addPartToUser(userId: string, part: Part): Promise<User> {
+    return userPartRepository.addPartToUser(userId, part);
   },
 
-  createUser(userName: string): Promise<User> {
-    return userPartRepository.createUser(userName);
+  addListingToUser(userId: string, part: Part): Promise<Part> {
+    return userPartRepository.addListingToUser(userId, part);
   },
 
-  addPartToUser(userName: string, part: Part): Promise<User> {
-    return userPartRepository.addPartToUser(userName, part);
+  removePartFromUser(userId: string, partId: string): Promise<User | null> {
+    return userPartRepository.removePartFromUser(userId, partId);
   },
 
-  addListingToUser(userName: string, part: Part): Promise<Part> {
-    return userPartRepository.addListingToUser(userName, part);
+  removePartById(userId: string, listingId: string): Promise<boolean> {
+    return userPartRepository.removePartById(userId, listingId);
   },
 
   // Create a product for the authenticated Clerk user.
@@ -71,7 +71,7 @@ export const userPartService = {
   },
 
   togglePartSaleStatus(
-    userName: string,
+    userId: string,
     partId: string,
     isForSale: boolean
   ): Promise<User | null> {

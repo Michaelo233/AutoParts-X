@@ -17,22 +17,26 @@ export const allProductService = {
 
   async updateProductPrice(
     id: string,
-    price: number
+    price: number,
+    userId: string
   ): Promise<Part | undefined> {
-    const product = await productRepository.getById(id);
+    const product = await productRepository.getById(id, true);
 
     if (!product) {
       return undefined;
     }
 
-    return productRepository.update({
-      ...product,
-      partPrice: price,
-      price: price,
-    });
+    return productRepository.update(
+      {
+        ...product,
+        partPrice: price,
+        price,
+      },
+      userId
+    );
   },
 
-  async removePart(id: string): Promise<void> {
-    await productRepository.remove(id);
+  async removePart(id: string, userId: string): Promise<void> {
+    await productRepository.remove(id, userId);
   },
 };
