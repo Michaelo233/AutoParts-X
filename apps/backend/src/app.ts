@@ -1,4 +1,5 @@
 import express, { Express } from "express";
+import { clerkMiddleware } from "@clerk/express";
 import morgan from "morgan";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -10,6 +11,8 @@ import myPartsRoutes from "./api/v1/routes/myPartsRoutes";
 import userPartRoutes from "./api/v1/routes/userPartRoutes";
 import allProductRoutes from "./api/v1/routes/allProductRoutes";
 import productRoutes from "./api/v1/routes/productRoutes";
+import favouriteRoutes from "./api/v1/routes/favouriteRoutes";
+
 
 // initialize express application
 const app: Express = express();
@@ -30,6 +33,9 @@ app.use(cors(corsOptions));
 // invoke swagger middleware for serving docs in /api-docs
 setupSwagger(app);
 
+// add clerk middleware for authentication
+app.use(clerkMiddleware());
+
 // listen for requests on root and send simple text response
 app.get("/", (_req, res) => {
     res.send("Got response from backend!");
@@ -39,6 +45,7 @@ app.use("/api/parts", myPartsRoutes);
 app.use("/api/addPart", userPartRoutes);
 app.use("/api/allProducts", allProductRoutes);
 app.use("/api/v1/products", productRoutes);
+app.use("/api/v1/favourites", favouriteRoutes);
 
 //errorhandler catches errors as last element in middleware chain
 // occurs when "next" is invoked

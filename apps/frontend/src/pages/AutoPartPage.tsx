@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useProductSearch } from "../hooks/useAutoPartSearch";
 import styles from "./AutoPartPage.module.css";
+import { useFavourites } from "../hooks/useFavourites";
+import { Show, SignInButton, useAuth } from "@clerk/react";
 
 /**
  * AutoPartPage Props
@@ -16,7 +18,17 @@ interface AutoPartPageProps {
  * Retrieves and displays available auto parts
  * from the backend API.
  */
-export default function AutoPartPage({
+export default function AutoPartPage(props: AutoPartPageProps) {
+  const { sessionId } = useAuth();
+     return (
+    <AutoPartContent
+      key={sessionId ?? "guest"}
+      {...props}
+    />
+  );
+}
+
+function AutoPartContent({
   searchTerm,
 }: AutoPartPageProps) {
 
@@ -26,6 +38,15 @@ export default function AutoPartPage({
     loading,
     error,
   } = useProductSearch();
+
+  // Manage authenticated user favourites.
+    const {
+      isFavourite,
+      toggleFavourite,
+      loading: favouriteLoading,
+      error: favouriteError,
+    } = useFavourites();
+
 
   // Retrieve products when the search term changes.
   useEffect(() => {
@@ -65,6 +86,12 @@ export default function AutoPartPage({
       {!loading && error && (
         <p role="alert">
           {error}
+        </p>
+      )}
+
+      {favouriteError && (
+        <p role="alert">
+          {favouriteError}
         </p>
       )}
 
@@ -124,27 +151,50 @@ export default function AutoPartPage({
                   </span>
 
                   <div className={styles.buttonGroup}>
-                    <button
-                      type="button"
-                      disabled
-                      aria-label={
-                        part.isFavorite
-                          ? "Favourite"
-                          : "Not a favourite"
-                      }
-                      aria-pressed={part.isFavorite ?? false}
-                    >
-                      {part.isFavorite ? "★" : "☆"}
-                    </button>
+                     {/* Authenticated users can save favourites */}
+                      <Show when="signed-in">
+                      <button
+                        type="button"
+                        className={styles.favouriteBtn}
+                        disabled={favouriteLoading}
+                        aria-label={
+                          isFavourite(Number(part.id))
+                            ? "Remove from favourites"
+                            : "Add to favourites"
+                        }
+                        aria-pressed={
+                          isFavourite(Number(part.id))
+                        }
+                        onClick={() =>
+                          void toggleFavourite(Number(part.id))
+                        }
+                      >
+                        {isFavourite(Number(part.id))
+                          ? "★"
+                          : "☆"}
+                      </button>
+                      </Show>
+                    {/* Guests must sign in first */}
+                      <Show when="signed-out">
+                        <SignInButton mode="modal">
+                          <button
+                            type="button"
+                            className={styles.favouriteBtn}
+                            aria-label="Sign in to save favourites"
+                          >
+                            ☆
+                          </button>
+                        </SignInButton>
+                      </Show>
 
-                    <button
-                      type="button"
-                      className={styles.deleteBtn}
-                      disabled
-                      aria-label={`Delete ${part.partName}`}
-                    >
-                      🗑️
-                    </button>
+                      <button
+                        type="button"
+                        className={styles.deleteBtn}
+                        disabled
+                        aria-label={`Delete ${part.partName}`}
+                      >
+                        🗑️
+                      </button>
                   </div>
 
                 </div>

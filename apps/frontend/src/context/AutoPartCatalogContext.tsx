@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useContext,
@@ -9,9 +8,6 @@ import {
 
 import { userPartRepository } from "../repositories/userPartRepository";
 
-import { generateAutoPartId } from
-  "../components/common/utils/generateID";
-
 import type {
   CatalogGroup,
   CatalogPart,
@@ -19,9 +15,7 @@ import type {
 } from "../types/Catalog";
 
 /**
- * RawPart
- *
- * Represents an auto part from the TypeScript storage array.
+ * Represents an auto part.
  */
 interface RawPart {
   id?: string | number;
@@ -37,8 +31,6 @@ interface RawPart {
 }
 
 /**
- * RawOwner
- *
  * Represents a user and their parts.
  */
 interface RawOwner {
@@ -48,9 +40,7 @@ interface RawOwner {
 }
 
 /**
- * CatalogContextValue
- *
- * Defines the shared catalogue data and actions.
+ * Defines shared catalogue data and actions.
  */
 interface CatalogContextValue {
   catalog: CatalogGroup[];
@@ -62,33 +52,30 @@ interface CatalogContextValue {
   ) => void;
 
   removePart: (partId: string) => void;
-
-  toggleFavourite: (partId: string) => void;
 }
 
 /**
- * Create the catalogue Context.
+ * Create the catalogue context.
  */
 const CatalogContext =
   createContext<CatalogContextValue | null>(null);
 
 /**
- * loadInitialCatalog
- *
- * Loads auto parts from JSON.
- * Converts JSON properties into CatalogPart objects.
- *
- * The Category field currently stores the seller name
- * to preserve existing search functionality.
+ * Converts user-owned parts into catalogue groups.
  */
-function mapOwnersToCatalog(owners: RawOwner[]): CatalogGroup[] {
+function mapOwnersToCatalog(
+  owners: RawOwner[]
+): CatalogGroup[] {
+
   const usedIds = new Set<string>();
 
   return owners.map(owner => ({
+
     Category: owner.userName,
 
     AutoPart: owner.partsOwned.map(
       (part, index): CatalogPart => {
+
         const originalId = String(
           part.partId ??
           part.id ??
@@ -99,7 +86,9 @@ function mapOwnersToCatalog(owners: RawOwner[]): CatalogGroup[] {
         let duplicateNumber = 1;
 
         while (usedIds.has(uniqueId)) {
-          uniqueId = `${owner.userId}-${originalId}-${duplicateNumber}`;
+          uniqueId =
+            `${owner.userId}-${originalId}-${duplicateNumber}`;
+
           duplicateNumber++;
         }
 
@@ -109,36 +98,47 @@ function mapOwnersToCatalog(owners: RawOwner[]): CatalogGroup[] {
           partId: uniqueId,
           categoryId: part.categoryId ?? "",
           partName: part.partName ?? "",
+
           description:
             part.partDescription ??
             part.description ??
             "",
+
           price:
             part.partPrice ??
             part.price ??
             0,
+
           imageUrl: part.partImage ?? "",
-          isFavourite: part.isFavorite ?? false,
+
+          // Retained for compatibility with CatalogPart.
+          isFavourite: false,
         };
       }
     ),
   }));
 }
 
+/**
+ * Load initial catalogue data.
+ */
 function loadInitialCatalog(): CatalogGroup[] {
-  return mapOwnersToCatalog(userPartRepository.getUsers());
+  return mapOwnersToCatalog(
+    userPartRepository.getUsers()
+  );
 }
 
 /**
  * AutoPartCatalogProvider
  *
- * Manages shared React catalogue state.
- *
  * Responsibilities:
  * - Load catalogue data
  * - Add auto parts
  * - Remove auto parts
- * - Toggle favourites
+ * - Manage catalogue categories
+ *
+ * Personal favourites are managed separately
+ * by FavouritesContext.
  */
 export function AutoPartCatalogProvider({
   children,
@@ -146,28 +146,35 @@ export function AutoPartCatalogProvider({
   children: ReactNode;
 }) {
 
-  // Initialize catalogue state.
   const [catalog, setCatalog] =
     useState<CatalogGroup[]>(loadInitialCatalog);
 
+  // Subscribe to repository updates.
   useEffect(() => {
-    const unsubscribe = userPartRepository.subscribe(() => {
-      setCatalog(mapOwnersToCatalog(userPartRepository.getUsers()));
-    });
 
-    void userPartRepository.refreshUsers().catch((error: unknown) => {
-      console.error("Unable to load auto parts.", error);
-    });
+    const unsubscribe =
+      userPartRepository.subscribe(() => {
+
+        setCatalog(
+          mapOwnersToCatalog(
+            userPartRepository.getUsers()
+          )
+        );
+      });
+
+    void userPartRepository.refreshUsers()
+      .catch((error: unknown) => {
+        console.error(
+          "Unable to load auto parts.",
+          error
+        );
+      });
 
     return unsubscribe;
+
   }, []);
 
-  /**
-   * Get group names.
-   *
-   * Currently, these groups are sellers,
-   * such as Sarah and Michael.
-   */
+  // Retrieve unique catalogue groups.
   const categories = Array.from(
     new Set(
       catalog.map(group => group.Category)
@@ -176,9 +183,6 @@ export function AutoPartCatalogProvider({
 
   /**
    * Add a new auto part.
-   *
-   * Generates PART001-style IDs using
-   * generateAutoPartId from generateID.ts.
    */
   const addPart = (
     newPart: NewCatalogPart,
@@ -193,58 +197,46 @@ export function AutoPartCatalogProvider({
 
     const allParts = userPartRepository
       .getUsers()
-      .flatMap(user =>
-        user.partsOwned.map(part => ({
-          partId: String(part.partId),
-        }))
-      ) as Array<{ partId: string }>;
+      .flatMap(user => user.partsOwned);
 
-    const nextPartId = generateAutoPartId(allParts);
+    const nextPartId = `PART${String(
+      allParts.length + 1
+    ).padStart(3, "0")}`;
 
-    userPartRepository.addPartToUser(selectedCategory, {
-      id: nextPartId,
-      partId: nextPartId,
-      partName: newPart.partName,
-      categoryId: newPart.categoryId,
-      partDescription: newPart.description,
-      partPrice: newPart.price,
-      partImage: newPart.imageUrl,
-      userName: selectedCategory,
-      isForSale: true,
-      isFavorite: newPart.isFavourite,
-    });
+    userPartRepository.addPartToUser(
+      selectedCategory,
+      {
+        id: nextPartId,
+        partId: nextPartId,
+        partName: newPart.partName,
+        categoryId: newPart.categoryId,
+        partDescription: newPart.description,
+        partPrice: newPart.price,
+        partImage: newPart.imageUrl,
+        userName: selectedCategory,
+        isForSale: true,
+        isFavorite: false,
+      }
+    );
 
-    setCatalog(mapOwnersToCatalog(userPartRepository.getUsers()));
+    setCatalog(
+      mapOwnersToCatalog(
+        userPartRepository.getUsers()
+      )
+    );
   };
 
   /**
-   * Remove an auto part by its partId.
+   * Remove an auto part.
    */
   const removePart = (partId: string): void => {
+
     userPartRepository.removePartById(partId);
-    setCatalog(mapOwnersToCatalog(userPartRepository.getUsers()));
-  };
 
-  /**
-   * Toggle favourite status for an auto part.
-   */
-  const toggleFavourite = (
-    partId: string
-  ): void => {
-
-    setCatalog(prev =>
-      prev.map(group => ({
-        ...group,
-
-        AutoPart: group.AutoPart.map(part =>
-          part.partId === partId
-            ? {
-                ...part,
-                isFavourite: !part.isFavourite,
-              }
-            : part
-        ),
-      }))
+    setCatalog(
+      mapOwnersToCatalog(
+        userPartRepository.getUsers()
+      )
     );
   };
 
@@ -255,7 +247,6 @@ export function AutoPartCatalogProvider({
         categories,
         addPart,
         removePart,
-        toggleFavourite,
       }}
     >
       {children}
@@ -264,9 +255,7 @@ export function AutoPartCatalogProvider({
 }
 
 /**
- * useAutoPartCatalog
- *
- * Custom Hook for accessing shared catalogue data.
+ * Custom hook for accessing shared catalogue data.
  */
 export function useAutoPartCatalog() {
 
