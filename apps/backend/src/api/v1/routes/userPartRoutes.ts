@@ -1,315 +1,107 @@
 import { Router } from "express";
 import { userPartController } from "../controllers/userPartController";
+import { requireClerkAuth } from "../middleware/clerkAuth";
 import {
   validateAddPart,
   validatePartId,
   validateRemovePartFromUser,
   validateTogglePartSaleStatus,
   validateUpdatePart,
-  validateUserName,
-  validateUserNameParam,
 } from "../validations/userPartValidation";
 
-/**
- * @swagger
- * components:
- *   schemas:
- *     UserNameInput:
- *       type: object
- *       required:
- *         - userName
- *       properties:
- *         userName:
- *           type: string
- *           minLength: 1
- *           example: Alex
- *     UserPartInput:
- *       allOf:
- *         - $ref: "#/components/schemas/PartInput"
- *         - type: object
- *           required:
- *             - userName
- *           properties:
- *             userName:
- *               type: string
- *               minLength: 1
- *               description: Required by request validation. The route userName is used to select the user.
- *     SaleStatusInput:
- *       type: object
- *       required:
- *         - isForSale
- *       properties:
- *         isForSale:
- *           type: boolean
- */
 const userPartRouter = Router();
 
 /**
  * @swagger
  * /api/addPart/users:
  *   get:
- *     summary: Get all users and their parts
+ *     summary: Get public seller profiles and parts listed for sale
  *     tags: [User Parts]
  *     responses:
  *       200:
- *         description: Users retrieved successfully.
- *         content:
- *           application/json:
- *             schema:
- *               type: array
- *               items:
- *                 $ref: "#/components/schemas/User"
- *       500:
- *         description: Unexpected server error.
+ *         description: Public seller listings retrieved successfully.
  */
 userPartRouter.get("/users", userPartController.getAllUsers);
 
 /**
  * @swagger
- * /api/addPart/users/by-name/{userName}:
+ * /api/addPart/users/me:
  *   get:
- *     summary: Find a user by name
+ *     summary: Get or link the signed-in user's profile and inventory
  *     tags: [User Parts]
- *     parameters:
- *       - in: path
- *         name: userName
- *         required: true
- *         schema:
- *           type: string
- *           minLength: 1
- *         description: User name to find.
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: User retrieved successfully.
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/User"
- *       400:
- *         description: Invalid user name.
- *       404:
- *         description: User not found.
- *       500:
- *         description: Unexpected server error.
+ *         description: The authenticated user's profile.
+ *       401:
+ *         description: A valid Clerk session is required.
  */
 userPartRouter.get(
-  "/users/by-name/:userName",
-  validateUserNameParam,
-  userPartController.getUserByName
+  "/users/me",
+  requireClerkAuth,
+  userPartController.getCurrentUser
 );
 
 /**
  * @swagger
- * /api/addPart/users:
+ * /api/addPart/users/me/parts:
  *   post:
- *     summary: Find or create a user by name
+ *     summary: Add a part to the signed-in user's inventory
  *     tags: [User Parts]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: "#/components/schemas/UserNameInput"
- *     responses:
- *       200:
- *         description: Existing or newly created user.
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/User"
- *       400:
- *         description: User name is required.
- *       500:
- *         description: Unexpected server error.
- */
-userPartRouter.post("/users", validateUserName, userPartController.getOrCreateUserByName);
-
-/**
- * @swagger
- * /api/addPart/users/create:
- *   post:
- *     summary: Create a user by name
- *     tags: [User Parts]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: "#/components/schemas/UserNameInput"
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       201:
- *         description: User created. An existing user with the same name may be returned.
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/User"
- *       400:
- *         description: User name is required.
- *       500:
- *         description: Unexpected server error.
+ *         description: Part added to the authenticated user's inventory.
+ *       401:
+ *         description: A valid Clerk session is required.
  */
 userPartRouter.post(
-  "/users/create",
-  validateUserName,
-  userPartController.createUser
-);
-
-/**
- * @swagger
- * /api/addPart/users/{userName}/parts:
- *   post:
- *     summary: Add a part to a user's inventory
- *     description: The request body also requires userName because of request validation; the path userName selects the user.
- *     tags: [User Parts]
- *     parameters:
- *       - in: path
- *         name: userName
- *         required: true
- *         schema:
- *           type: string
- *           minLength: 1
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: "#/components/schemas/UserPartInput"
- *     responses:
- *       201:
- *         description: User with the updated inventory.
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/User"
- *       400:
- *         description: Invalid user name or part.
- *       500:
- *         description: Unexpected server error.
- */
-userPartRouter.post(
-  "/users/:userName/parts",
+  "/users/me/parts",
+  requireClerkAuth,
   validateAddPart,
   userPartController.addPartToUser
 );
 
 /**
  * @swagger
- * /api/addPart/users/{userName}/listings:
- *   post:
- *     summary: Create a listing for a user
- *     description: The request body also requires userName because of request validation; the path userName selects the user.
- *     tags: [User Parts]
- *     parameters:
- *       - in: path
- *         name: userName
- *         required: true
- *         schema:
- *           type: string
- *           minLength: 1
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: "#/components/schemas/UserPartInput"
- *     responses:
- *       201:
- *         description: Created listing.
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/Part"
- *       400:
- *         description: Invalid user name or part.
- *       500:
- *         description: Unexpected server error.
- */
-userPartRouter.post(
-  "/users/:userName/listings",
-  validateAddPart,
-  userPartController.addListingToUser
-);
-
-/**
- * @swagger
- * /api/addPart/users/{userName}/parts/{partId}:
+ * /api/addPart/users/me/parts/{partId}:
  *   delete:
- *     summary: Remove a part from a user's inventory
+ *     summary: Remove a part from the signed-in user's inventory
  *     tags: [User Parts]
- *     parameters:
- *       - in: path
- *         name: userName
- *         required: true
- *         schema:
- *           type: string
- *           minLength: 1
- *       - in: path
- *         name: partId
- *         required: true
- *         schema:
- *           type: string
- *           minLength: 1
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: User with the updated inventory.
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/User"
- *       400:
- *         description: Invalid user name or part ID.
- *       404:
- *         description: Part not found for this user.
- *       500:
- *         description: Unexpected server error.
+ *         description: Part removed from the authenticated user's inventory.
+ *       401:
+ *         description: A valid Clerk session is required.
  */
 userPartRouter.delete(
-  "/users/:userName/parts/:partId",
+  "/users/me/parts/:partId",
+  requireClerkAuth,
   validateRemovePartFromUser,
   userPartController.removePartFromUser
 );
 
 /**
  * @swagger
- * /api/addPart/users/{userName}/parts/{partId}/sale:
+ * /api/addPart/users/me/parts/{partId}/sale:
  *   patch:
- *     summary: Set whether a user's part is for sale
+ *     summary: Set the sale status of the signed-in user's part
  *     tags: [User Parts]
- *     parameters:
- *       - in: path
- *         name: userName
- *         required: true
- *         schema:
- *           type: string
- *           minLength: 1
- *       - in: path
- *         name: partId
- *         required: true
- *         schema:
- *           type: string
- *           minLength: 1
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: "#/components/schemas/SaleStatusInput"
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: User with the updated inventory.
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/User"
- *       400:
- *         description: Invalid sale status or path parameter.
- *       404:
- *         description: Part not found for this user.
- *       500:
- *         description: Unexpected server error.
+ *         description: Sale status updated.
+ *       401:
+ *         description: A valid Clerk session is required.
  */
 userPartRouter.patch(
-  "/users/:userName/parts/:partId/sale",
+  "/users/me/parts/:partId/sale",
+  requireClerkAuth,
   validateTogglePartSaleStatus,
   userPartController.togglePartSaleStatus
 );
@@ -318,39 +110,21 @@ userPartRouter.patch(
  * @swagger
  * /api/addPart/{id}:
  *   patch:
- *     summary: Update a part listing
+ *     summary: Update a listing owned by the signed-in user
  *     tags: [User Parts]
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           oneOf:
- *             - type: string
- *             - type: integer
- *         description: Listing ID.
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             $ref: "#/components/schemas/PartInput"
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Updated part listing.
- *         content:
- *           application/json:
- *             schema:
- *               $ref: "#/components/schemas/Part"
- *       400:
- *         description: Invalid listing ID or part data.
+ *         description: Listing updated.
+ *       401:
+ *         description: A valid Clerk session is required.
  *       404:
- *         description: Part not found.
- *       500:
- *         description: Unexpected server error.
+ *         description: Listing not found for this user.
  */
 userPartRouter.patch(
   "/:id",
+  requireClerkAuth,
   validateUpdatePart,
   userPartController.updatePart
 );
@@ -359,36 +133,21 @@ userPartRouter.patch(
  * @swagger
  * /api/addPart/{partId}:
  *   delete:
- *     summary: Remove a part by ID
+ *     summary: Remove a listing owned by the signed-in user
  *     tags: [User Parts]
- *     parameters:
- *       - in: path
- *         name: partId
- *         required: true
- *         schema:
- *           type: integer
- *           minimum: 1
- *         description: Part ID.
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Whether a part was removed.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               required: [removed]
- *               properties:
- *                 removed:
- *                   type: boolean
- *       400:
- *         description: Invalid part ID.
+ *         description: Listing removed.
+ *       401:
+ *         description: A valid Clerk session is required.
  *       404:
- *         description: Part not found.
- *       500:
- *         description: Unexpected server error.
+ *         description: Listing not found for this user.
  */
 userPartRouter.delete(
   "/:partId",
+  requireClerkAuth,
   validatePartId,
   userPartController.removePartById
 );

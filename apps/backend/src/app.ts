@@ -1,4 +1,5 @@
 import express, { Express } from "express";
+import { clerkMiddleware } from "@clerk/express";
 import morgan from "morgan";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -16,6 +17,9 @@ const app: Express = express();
 
 // allow use of .env variables
 dotenv.config();
+if (!process.env.CLERK_SECRET_KEY) {
+    throw new Error("Missing required backend environment variable: CLERK_SECRET_KEY");
+}
 // add morgan middleware, combined format logs info about each HTTP request
 app.use(morgan("combined"));
 
@@ -26,6 +30,9 @@ app.use(express.json({ limit: "8mb" }));
 // This will refuse requests from origins that donot fulfill corsOptions requirements
 // see https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS
 app.use(cors(corsOptions));
+
+// Attach verified Clerk session information to API requests.
+app.use(clerkMiddleware());
 
 // invoke swagger middleware for serving docs in /api-docs
 setupSwagger(app);

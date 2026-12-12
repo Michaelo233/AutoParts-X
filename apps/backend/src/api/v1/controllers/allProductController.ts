@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from "express";
+import { getAuthenticatedClerkUserId } from "../middleware/clerkAuth";
 import { allProductService } from "../services/allProductService";
+import { userPartService } from "../services/userPartService";
 
 export const allProductController = {
   async getProducts(
@@ -42,9 +44,12 @@ export const allProductController = {
     next: NextFunction
   ): Promise<void> {
     try {
+      const clerkUserId = getAuthenticatedClerkUserId(req);
+      const user = await userPartService.getCurrentUser(clerkUserId);
       const product = await allProductService.updateProductPrice(
         String(req.params.id),
-        req.body.price
+        req.body.price,
+        String(user.userId)
       );
 
       if (!product) {

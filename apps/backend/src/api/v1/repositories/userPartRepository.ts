@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "../../../lib/prisma";
 import { listingToPart } from "./partMapper";
 import type { Part, User } from "../types/UserParts";
@@ -6,6 +7,10 @@ const listingIncludes = {
   part: true,
   user: true,
   favourites: true,
+} as const;
+
+const userIncludes = {
+  listings: { include: listingIncludes },
 } as const;
 
 const toUser = (user: {
@@ -23,17 +28,17 @@ const toIntegerId = (id: string): number | undefined => {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
 };
 
-const findUserByName = async (userName: string) => {
-  const normalizedName = userName.trim();
-  if (!normalizedName) return null;
+const authError = (
+  statusCode: number,
+  code: string,
+  message: string
+): Error & { statusCode: number; code: string } =>
+  Object.assign(new Error(message), { statusCode, code });
 
-  return prisma.user.findFirst({
-    where: { userName: { equals: normalizedName, mode: "insensitive" } },
-    include: { listings: { include: listingIncludes } },
-  });
-};
-
-const createListingForUser = async (userId: string, part: Part): Promise<Part> => {
+const createListingForUser = async (
+  userId: string,
+  part: Part
+): Promise<Part> => {
   const requestedPartId = toIntegerId(part.partId);
 
   const listing = await prisma.$transaction(async (transaction) => {
@@ -65,87 +70,151 @@ const createListingForUser = async (userId: string, part: Part): Promise<Part> =
             }
           : {}),
       },
-      include: { part: true, user: true, favourites: true },
+      include: listingIncludes,
     });
   });
 
   return listingToPart(listing);
 };
 
+const getUserById = async (userId: string) =>
+  prisma.user.findUnique({
+    where: { userId },
+    include: userIncludes,
+  });
+
 export const userPartRepository = {
   async getUsers(): Promise<User[]> {
     const users = await prisma.user.findMany({
-      include: { listings: { include: listingIncludes } },
+      where: { listings: { some: { isForSale: true } } },
+      include: {
+        listings: {
+          where: { isForSale: true },
+          include: listingIncludes,
+        },
+      },
     });
 
     return users.map(toUser);
   },
 
-  async getUserByName(userName: string): Promise<User | null> {
-    const user = await findUserByName(userName);
+  async getUserByClerkId(clerkUserId: string): Promise<User | null> {
+    const user = await prisma.user.findUnique({
+      where: { clerkUserId },
+      include: userIncludes,
+    });
+
     return user ? toUser(user) : null;
   },
 
-  async getOrCreateUserByName(userName: string): Promise<User> {
+  async linkOrCreateClerkUser(
+    clerkUserId: string,
+    userName: string
+  ): Promise<User> {
     const normalizedName = userName.trim();
-    if (!normalizedName) throw new Error("User name is required.");
+    if (!normalizedName) {
+      throw authError(
+        400,
+        "CLERK_PROFILE_NAME_REQUIRED",
+        "Add a name or username to your Clerk profile."
+      );
+    }
 
-    const existing = await userPartRepository.getUserByName(normalizedName);
-    return existing ?? userPartRepository.createUser(normalizedName);
-  },
+    const alreadyLinked = await userPartRepository.getUserByClerkId(clerkUserId);
+    if (alreadyLinked) return alreadyLinked;
 
-  async createUser(userName: string): Promise<User> {
-    const normalizedName = userName.trim();
-    if (!normalizedName) throw new Error("User name is required.");
-
-    const existing = await userPartRepository.getUserByName(normalizedName);
-    if (existing) return existing;
-
-    const users = await prisma.user.findMany({ select: { userId: true } });
-    const nextUserNumber =
-      users.reduce((max, user) => {
-        const match = /^U(\d+)$/i.exec(user.userId);
-        return match ? Math.max(max, Number(match[1])) : max;
-      }, 0) + 1;
-
-    const user = await prisma.user.create({
-      data: {
-        userId: `U${String(nextUserNumber).padStart(3, "0")}`,
-        userName: normalizedName,
+    const matchingUsers = await prisma.user.findMany({
+      where: {
+        userName: { equals: normalizedName, mode: "insensitive" },
       },
-      include: { listings: { include: listingIncludes } },
+      include: userIncludes,
+      take: 2,
     });
 
-    return toUser(user);
+    if (matchingUsers.length > 1) {
+      throw authError(
+        409,
+        "AMBIGUOUS_LEGACY_USER",
+        "More than one existing profile has this name. Contact support to link your account."
+      );
+    }
+
+    const legacyUser = matchingUsers[0];
+    if (legacyUser) {
+      if (legacyUser.clerkUserId) {
+        throw authError(
+          409,
+          "LEGACY_USER_ALREADY_LINKED",
+          "This existing profile is already linked to another account."
+        );
+      }
+
+      const claim = await prisma.user.updateMany({
+        where: { userId: legacyUser.userId, clerkUserId: null },
+        data: { clerkUserId },
+      });
+
+      if (claim.count === 1) {
+        const linkedUser = await userPartRepository.getUserByClerkId(clerkUserId);
+        if (linkedUser) return linkedUser;
+      }
+
+      const concurrentlyLinkedUser =
+        await userPartRepository.getUserByClerkId(clerkUserId);
+      if (concurrentlyLinkedUser) return concurrentlyLinkedUser;
+
+      throw authError(
+        409,
+        "LEGACY_USER_ALREADY_LINKED",
+        "This existing profile was linked to another account."
+      );
+    }
+
+    const createdUser = await prisma.user.create({
+      data: {
+        userId: randomUUID(),
+        userName: normalizedName,
+        clerkUserId,
+      },
+      include: userIncludes,
+    });
+
+    return toUser(createdUser);
   },
 
-  async addPartToUser(userName: string, part: Part): Promise<User> {
-    const normalizedName = userName.trim();
-    if (!normalizedName) throw new Error("User name is required.");
+  async addPartToUser(userId: string, part: Part): Promise<User> {
+    const user = await getUserById(userId);
+    if (!user) {
+      throw authError(404, "USER_NOT_FOUND", "Your user profile was not found.");
+    }
 
-    const user = await userPartRepository.getOrCreateUserByName(normalizedName);
-    await createListingForUser(String(user.userId), part);
+    await createListingForUser(userId, part);
+    const updatedUser = await getUserById(userId);
+    if (!updatedUser) {
+      throw new Error("Unable to load saved user.");
+    }
 
-    const savedUser = await userPartRepository.getUserByName(normalizedName);
-    if (!savedUser) throw new Error("Unable to load saved user.");
-    return savedUser;
+    return toUser(updatedUser);
   },
 
-  async addListingToUser(userName: string, part: Part): Promise<Part> {
-    const user = await userPartRepository.getOrCreateUserByName(userName);
-    return createListingForUser(String(user.userId), part);
+  async addListingToUser(userId: string, part: Part): Promise<Part> {
+    const user = await getUserById(userId);
+    if (!user) {
+      throw authError(404, "USER_NOT_FOUND", "Your user profile was not found.");
+    }
+
+    return createListingForUser(userId, part);
   },
 
   async removePartFromUser(
-    userName: string,
+    userId: string,
     partId: string
   ): Promise<User | null> {
-    const user = await findUserByName(userName);
     const parsedPartId = toIntegerId(partId);
-    if (!user || !parsedPartId) return null;
+    if (!parsedPartId) return null;
 
     const listings = await prisma.listing.findMany({
-      where: { userId: user.userId, partId: parsedPartId },
+      where: { userId, partId: parsedPartId },
       select: { id: true },
     });
     if (!listings.length) return null;
@@ -153,82 +222,72 @@ export const userPartRepository = {
     const listingIds = listings.map(({ id }) => id);
     await prisma.$transaction([
       prisma.favourite.deleteMany({ where: { listingId: { in: listingIds } } }),
-      prisma.listing.deleteMany({ where: { id: { in: listingIds } } }),
+      prisma.listing.deleteMany({ where: { id: { in: listingIds }, userId } }),
     ]);
 
-    const updatedUser = await findUserByName(userName);
+    const updatedUser = await getUserById(userId);
     return updatedUser ? toUser(updatedUser) : null;
   },
 
-  async removePartById(partId: string): Promise<boolean> {
-    const parsedPartId = toIntegerId(partId);
-    if (!parsedPartId) return false;
+  async removePartById(userId: string, listingId: string): Promise<boolean> {
+    const parsedListingId = toIntegerId(listingId);
+    if (!parsedListingId) return false;
 
-    const listings = await prisma.listing.findMany({
-      where: { partId: parsedPartId },
+    const listing = await prisma.listing.findFirst({
+      where: { id: parsedListingId, userId },
       select: { id: true },
     });
-    if (!listings.length) return false;
+    if (!listing) return false;
 
-    const listingIds = listings.map(({ id }) => id);
     await prisma.$transaction([
-      prisma.favourite.deleteMany({ where: { listingId: { in: listingIds } } }),
-      prisma.listing.deleteMany({ where: { id: { in: listingIds } } }),
+      prisma.favourite.deleteMany({ where: { listingId: parsedListingId } }),
+      prisma.listing.deleteMany({
+        where: { id: parsedListingId, userId },
+      }),
     ]);
     return true;
   },
 
-  async updatePart(updatedPart: Part): Promise<Part | null> {
+  async updatePart(updatedPart: Part, userId: string): Promise<Part | null> {
     const listingId = toIntegerId(updatedPart.id);
     if (!listingId) return null;
 
-    const listing = await prisma.listing.findUnique({
-      where: { id: listingId },
+    const listing = await prisma.listing.findFirst({
+      where: { id: listingId, userId },
       include: listingIncludes,
     });
     if (!listing) return null;
 
-    const savedListing = await prisma.$transaction(async (transaction) => {
-      await transaction.part.update({
-        where: { partId: listing.partId },
-        data: {
-          partName: updatedPart.partName,
-          categoryId: updatedPart.categoryId,
-        },
-      });
-
-      return transaction.listing.update({
-        where: { id: listingId },
-        data: {
-          description:
-            updatedPart.partDescription ?? updatedPart.description ?? listing.description,
-          price: updatedPart.partPrice ?? updatedPart.price ?? Number(listing.price),
-          partImage: updatedPart.partImage,
-          isForSale: updatedPart.isForSale ?? listing.isForSale,
-        },
-        include: listingIncludes,
-      });
+    const savedListing = await prisma.listing.update({
+      where: { id: listingId },
+      data: {
+        description:
+          updatedPart.partDescription ?? updatedPart.description ?? listing.description,
+        price: updatedPart.partPrice ?? updatedPart.price ?? Number(listing.price),
+        partImage: updatedPart.partImage,
+        isForSale: updatedPart.isForSale ?? listing.isForSale,
+      },
+      include: listingIncludes,
     });
 
     return listingToPart(savedListing);
   },
 
   async togglePartSaleStatus(
-    userName: string,
+    userId: string,
     partId: string,
     isForSale: boolean
   ): Promise<User | null> {
-    const user = await findUserByName(userName);
     const parsedPartId = toIntegerId(partId);
-    if (!user || !parsedPartId) return null;
+    if (!parsedPartId) return null;
 
     const result = await prisma.listing.updateMany({
-      where: { userId: user.userId, partId: parsedPartId },
+      where: { userId, partId: parsedPartId },
       data: { isForSale },
     });
     if (!result.count) return null;
 
-    const updatedUser = await findUserByName(userName);
+    const updatedUser = await getUserById(userId);
     return updatedUser ? toUser(updatedUser) : null;
   },
 };

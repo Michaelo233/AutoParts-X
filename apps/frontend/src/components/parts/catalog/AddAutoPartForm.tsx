@@ -12,16 +12,13 @@ interface CategoryOption {
 
 interface AddAutoPartsFormProps {
   categories: CategoryOption[];
-  defaultUserName?: string;
-  onAddAutoPart: (part: NewCatalogPart, sellerName: string) => void;
+  onAddAutoPart: (part: NewCatalogPart) => Promise<void>;
 }
 
 export default function AddAutoPartsForm({
   categories,
-  defaultUserName = "Michael",
   onAddAutoPart,
 }: AddAutoPartsFormProps) {
-  const [sellerName, setSellerName] = useState(defaultUserName);
   const [partName, setPartName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
@@ -30,6 +27,7 @@ export default function AddAutoPartsForm({
   const [selectedCategory, setSelectedCategory] = useState("");
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleImageUpload = (
     event: ChangeEvent<HTMLInputElement>
@@ -72,7 +70,7 @@ export default function AddAutoPartsForm({
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (
+  const handleSubmit = async (
     event: SyntheticEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
@@ -84,13 +82,7 @@ export default function AddAutoPartsForm({
       return;
     }
 
-    const trimmedSeller = sellerName.trim();
     const numericPrice = Number(price);
-
-    if (!trimmedSeller) {
-      setError("Seller username is required.");
-      return;
-    }
 
     if (!partName.trim()) {
       setError("Please select a part name.");
@@ -142,46 +134,33 @@ export default function AddAutoPartsForm({
       isFavourite: false,
     };
 
-    onAddAutoPart(newPart, trimmedSeller);
-
-    setSuccessMessage("Part added successfully.");
-    setPartName("");
-    setPrice("");
-    setDescription("");
-    setImageUrl("");
-    setSelectedCategory("");
-    setSellerName(trimmedSeller);
+    setIsSubmitting(true);
+    try {
+      await onAddAutoPart(newPart);
+      setSuccessMessage("Part added successfully.");
+      setPartName("");
+      setPrice("");
+      setDescription("");
+      setImageUrl("");
+      setSelectedCategory("");
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Unable to add part."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <main className={styles.pageContainer}>
-      <header className={styles.headerSection}>
-        <p className={styles.eyebrow}>AUTO PARTS</p>
-        <h1 className={styles.sectionHeading}>Add a New Part</h1>
-      </header>
-
       <section className={styles.formContainer}>
         <form
           className={styles.form}
           onSubmit={handleSubmit}
         >
-          <label
-            htmlFor="sellerName"
-            className={styles.label}
-          >
-            Username
-          </label>
-
-          <input
-            id="sellerName"
-            type="text"
-            value={sellerName}
-            onChange={event => setSellerName(event.target.value)}
-            className={styles.input}
-            placeholder="Enter the seller name"
-            required
-          />
-
           <label
             htmlFor="partName"
             className={styles.label}
@@ -301,8 +280,12 @@ export default function AddAutoPartsForm({
             </p>
           )}
 
-          <button type="submit" disabled={isReadingImage}>
-            {isReadingImage ? "Loading image..." : "Add Auto Part"}
+          <button type="submit" disabled={isReadingImage || isSubmitting}>
+            {isReadingImage
+              ? "Loading image..."
+              : isSubmitting
+                ? "Adding part..."
+                : "Add Auto Part"}
           </button>
         </form>
       </section>
