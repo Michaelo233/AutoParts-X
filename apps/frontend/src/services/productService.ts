@@ -1,5 +1,6 @@
 import type { Part } from "../types/UserParts";
 import type { NewCatalogPart } from "../types/Catalog";
+import type { GetClerkToken } from "../repositories/apiAuth";
 
 import { productRepository } from "../repositories/productRepository";
 import { userPartRepository } from "../repositories/userPartRepository";

@@ -28,7 +28,7 @@ export default function AddAutoPartsForm({
   const [selectedCategory, setSelectedCategory] = useState("");
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  
 
   const imageInputRef = useRef<HTMLInputElement>(null);
 

@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
 import { useAuth } from "@clerk/react";
 
 import { userPartRepository } from "../repositories/userPartRepository";
@@ -19,7 +20,7 @@ import type {
  * Represents an auto part.
  */
 interface RawPart {
-  id?: string | number;
+  id: string | number;
   partId?: string | number;
   categoryId?: string;
   partName?: string;
@@ -52,7 +53,9 @@ interface CatalogContextValue {
     category: string
   ) => Promise<void>;
 
-  removePart: (partId: string) => void;
+  removePart: (
+    listingId: string
+  ) => Promise<void>;
 }
 
 /**
@@ -68,54 +71,35 @@ function mapOwnersToCatalog(
   owners: RawOwner[]
 ): CatalogGroup[] {
 
-  const usedIds = new Set<string>();
-
   return owners.map(owner => ({
 
     Category: owner.userName,
 
     AutoPart: owner.partsOwned.map(
-      (part, index): CatalogPart => {
+      (part): CatalogPart => ({
 
-        const originalId = String(
-          part.partId ??
-          part.id ??
-          `${owner.userId}-${index}`
-        );
+        // Use the actual listing ID as the catalogue item ID.
+        partId: String(part.id),
 
-        let uniqueId = originalId;
-        let duplicateNumber = 1;
+        categoryId: part.categoryId ?? "",
 
-        while (usedIds.has(uniqueId)) {
-          uniqueId =
-            `${owner.userId}-${originalId}-${duplicateNumber}`;
+        partName: part.partName ?? "",
 
-          duplicateNumber++;
-        }
+        description:
+          part.partDescription ??
+          part.description ??
+          "",
 
-        usedIds.add(uniqueId);
+        price:
+          part.partPrice ??
+          part.price ??
+          0,
 
-        return {
-          partId: uniqueId,
-          categoryId: part.categoryId ?? "",
-          partName: part.partName ?? "",
+        imageUrl: part.partImage ?? "",
 
-          description:
-            part.partDescription ??
-            part.description ??
-            "",
-
-          price:
-            part.partPrice ??
-            part.price ??
-            0,
-
-          imageUrl: part.partImage ?? "",
-
-          // Retained for compatibility with CatalogPart.
-          isFavourite: false,
-        };
-      }
+        // Personal favourites are managed separately.
+        isFavourite: false,
+      })
     ),
   }));
 }
@@ -124,6 +108,7 @@ function mapOwnersToCatalog(
  * Load initial catalogue data.
  */
 function loadInitialCatalog(): CatalogGroup[] {
+
   return mapOwnersToCatalog(
     userPartRepository.getUsers()
   );
@@ -132,26 +117,21 @@ function loadInitialCatalog(): CatalogGroup[] {
 /**
  * AutoPartCatalogProvider
  *
- * Responsibilities:
- * - Load catalogue data
- * - Add auto parts
- * - Remove auto parts
- * - Manage catalogue categories
- *
- * Personal favourites are managed separately
- * by FavouritesContext.
+ * Manages public catalogue data and authenticated
+ * product creation and deletion.
  */
 export function AutoPartCatalogProvider({
   children,
 }: {
   children: ReactNode;
 }) {
+
   const { getToken } = useAuth();
 
   const [catalog, setCatalog] =
     useState<CatalogGroup[]>(loadInitialCatalog);
 
-  // Subscribe to repository updates.
+  // Public: load products for guests and signed-in users.
   useEffect(() => {
 
     const unsubscribe =
@@ -184,56 +164,43 @@ export function AutoPartCatalogProvider({
   );
 
   /**
-   * Add a new auto part.
+   * Protected: create a product for the authenticated user.
    */
   const addPart = async (
     newPart: NewCatalogPart,
-    category: string
+    _category: string
   ): Promise<void> => {
 
-    const selectedCategory = category.trim();
+    const token = await getToken();
 
-    if (!selectedCategory) {
-      throw new Error("Seller profile is required.");
+    if (!token) {
+      throw new Error("Please sign in first.");
     }
 
-    const allParts = userPartRepository
-      .getUsers()
-      .flatMap(user => user.partsOwned);
-
-    const nextPartId = `PART${String(
-      allParts.length + 1
-    ).padStart(3, "0")}`;
-
-    userPartRepository.addPartToUser(
-      selectedCategory,
-      {
-        id: nextPartId,
-        partId: nextPartId,
-        partName: newPart.partName,
-        categoryId: newPart.categoryId,
-        partDescription: newPart.description,
-        partPrice: newPart.price,
-        partImage: newPart.imageUrl,
-        userName: selectedCategory,
-        isForSale: true,
-        isFavorite: false,
-      }
+    await userPartRepository.createOwnedListing(
+      newPart,
+      token
     );
 
-    setCatalog(
-      mapOwnersToCatalog(
-        userPartRepository.getUsers()
-      )
-    );
+    // The repository refreshes the catalogue after creation.
   };
 
   /**
-   * Remove an auto part.
+   * Protected: remove a listing owned by the authenticated user.
    */
-  const removePart = (partId: string): void => {
+  const removePart = async (
+    listingId: string
+  ): Promise<void> => {
 
-    userPartRepository.removePartById(partId);
+    const removed =
+      await userPartRepository.removePartById(
+        listingId,
+        getToken
+      );
+
+    if (!removed) {
+      throw new Error("Unable to remove product.");
+    }
 
     setCatalog(
       mapOwnersToCatalog(

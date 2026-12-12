@@ -8,8 +8,8 @@ interface ProductRepository {
   getAll(): Promise<Part[]>;
   getById(id: string): Promise<Part | undefined>;
   add(part: Part, userName: string): Promise<Part>;
-  update(part: Part): Promise<Part | undefined>;
-  remove(id: string): Promise<void>;
+  update(part: Part, userId: string): Promise<Part | undefined>;
+  remove(id: string, userId: string): Promise<void>;
   removeOwnedProduct(listingId: number, userId: string): Promise<boolean>;
 }
 

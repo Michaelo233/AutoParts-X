@@ -20,7 +20,7 @@ export const allProductService = {
     price: number,
     userId: string
   ): Promise<Part | undefined> {
-    const product = await productRepository.getById(id, true);
+    const product = await productRepository.getById(id);
 
     if (!product) {
       return undefined;

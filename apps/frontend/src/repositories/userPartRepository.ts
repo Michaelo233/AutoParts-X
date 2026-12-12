@@ -1,3 +1,8 @@
+import {
+  clerkAuthorizationHeaders,
+  getApiErrorMessage,
+  type GetClerkToken,
+} from "./apiAuth";
 import type { Part, User } from "../types/UserParts";
 import type { NewCatalogPart } from "../types/Catalog";
 
@@ -17,29 +22,11 @@ const cloneUser = (user: User): User => ({
 const notifyListeners = (): void => {
   listeners.forEach((listener) => listener());
 };
-
-// Add or replace one user in the cache using the server response.
-const cacheUser = (user: User): User => {
-  const index = users.findIndex(
-    (item) => String(item.userId) === String(user.userId)
-  );
-  users =
-    index < 0
-      ? [...users, cloneUser(user)]
-      : users.map((item, itemIndex) =>
-        itemIndex === index ? cloneUser(user) : item
-      );
-  notifyListeners();
-  return cloneUser(user);
-};
-
-// Replace the cache with the latest user list from the backend.
 const cacheUsers = (nextUsers: User[]): User[] => {
   users = nextUsers.map(cloneUser);
   notifyListeners();
   return userPartRepository.getUsers();
 };
-
 async function readJSON<T>(response: Response): Promise<T> {
   if (!response.ok) {
     throw new Error(await getApiErrorMessage(response));
@@ -132,11 +119,12 @@ export const userPartRepository = {
     return savedPart;
   },
 
-  // Remove a part from one user and cache the updated user record.
-  removePartFromUser: async (
-    userName: string,
-    partId: string
-  ): Promise<User | null> => {
+  // Remove a listing by ID using the authenticated session.
+  removePartById: async (
+    listingId: string,
+    getToken: GetClerkToken
+  ): Promise<boolean> => {
+
     const response = await fetch(
       `${endpoint}/${encodeURIComponent(listingId)}`,
       {
@@ -144,8 +132,13 @@ export const userPartRepository = {
         headers: await clerkAuthorizationHeaders(getToken),
       }
     );
+
     const result = await readJSON<{ removed: boolean }>(response);
-    if (result.removed) await userPartRepository.refreshUsers();
+
+    if (result.removed) {
+      await userPartRepository.refreshUsers();
+    }
+
     return result.removed;
   },
 

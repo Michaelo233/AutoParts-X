@@ -55,7 +55,7 @@ function App() {
                 element={
                   <MyParts
                     user={currentUser}
-                    users={users}
+                    loading={loading}
                     error={error}
                     onRemovePart={handleRemovePart}
                     onToggleSale={handleToggleForSale}

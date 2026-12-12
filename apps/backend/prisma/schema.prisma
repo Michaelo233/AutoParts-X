@@ -16,6 +16,7 @@ datasource db {
 model User {
   userId         String         @id
   userName       String
+  clerkUserId    String?        @unique
   listings       Listing[]
   favourites     Favourite[]
   recentSearches RecentSearch[]

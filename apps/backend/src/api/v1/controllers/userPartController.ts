@@ -3,6 +3,7 @@ import { getAuth } from "@clerk/express";
 import { userPartService } from "../services/userPartService";
 import type { Part } from "../types/UserParts";
 import { CreateOwnedPart } from "../repositories/userPartRepository";
+import { getAuthenticatedClerkUserId } from "../middleware/clerkAuth";
 
 export const userPartController = {
   async getAllUsers(_req: Request, res: Response): Promise<void> {
