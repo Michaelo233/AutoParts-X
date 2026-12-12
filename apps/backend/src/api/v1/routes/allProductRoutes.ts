@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { allProductController } from "../controllers/allProductController";
+import { requireClerkAuth } from "../middleware/clerkAuth";
 import { validateRequest } from "../middleware/validate";
 import {
   getProductsSchema,
@@ -65,6 +66,8 @@ router.get(
  *   patch:
  *     summary: Update a product price
  *     tags: [All Products]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -92,6 +95,8 @@ router.get(
  *         description: Product price updated successfully
  *       400:
  *         description: Invalid product ID or price
+ *       401:
+ *         description: A valid Clerk session is required
  *       404:
  *         description: Product not found
  *       500:
@@ -99,6 +104,7 @@ router.get(
  */
 router.patch(
   "/:id",
+  requireClerkAuth,
   validateRequest(updateProductPriceSchema),
   allProductController.updateProductPrice
 );
