@@ -12,7 +12,7 @@ interface CategoryOption {
 
 interface AddAutoPartsFormProps {
   categories: CategoryOption[];
-  onAddAutoPart: (part: NewCatalogPart) => void;
+  onAddAutoPart: (part: NewCatalogPart) => Promise<void>;
 }
 
 export default function AddAutoPartsForm({
@@ -27,6 +27,7 @@ export default function AddAutoPartsForm({
   const [selectedCategory, setSelectedCategory] = useState("");
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleImageUpload = (
     event: ChangeEvent<HTMLInputElement>
@@ -69,7 +70,7 @@ export default function AddAutoPartsForm({
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (
+  const handleSubmit = async (
     event: SyntheticEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
@@ -133,23 +134,28 @@ export default function AddAutoPartsForm({
       isFavourite: false,
     };
 
-    onAddAutoPart(newPart);
-
-    setSuccessMessage("Part added successfully.");
-    setPartName("");
-    setPrice("");
-    setDescription("");
-    setImageUrl("");
-    setSelectedCategory("");
+    setIsSubmitting(true);
+    try {
+      await onAddAutoPart(newPart);
+      setSuccessMessage("Part added successfully.");
+      setPartName("");
+      setPrice("");
+      setDescription("");
+      setImageUrl("");
+      setSelectedCategory("");
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Unable to add part."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <main className={styles.pageContainer}>
-      <header className={styles.headerSection}>
-        <p className={styles.eyebrow}>AUTO PARTS</p>
-        <h1 className={styles.sectionHeading}>Add a New Part</h1>
-      </header>
-
       <section className={styles.formContainer}>
         <form
           className={styles.form}
@@ -274,8 +280,12 @@ export default function AddAutoPartsForm({
             </p>
           )}
 
-          <button type="submit" disabled={isReadingImage}>
-            {isReadingImage ? "Loading image..." : "Add Auto Part"}
+          <button type="submit" disabled={isReadingImage || isSubmitting}>
+            {isReadingImage
+              ? "Loading image..."
+              : isSubmitting
+                ? "Adding part..."
+                : "Add Auto Part"}
           </button>
         </form>
       </section>

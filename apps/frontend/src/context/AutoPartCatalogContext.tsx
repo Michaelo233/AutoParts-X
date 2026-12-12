@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useAuth } from "@clerk/react";
 
 import { userPartRepository } from "../repositories/userPartRepository";
 
@@ -59,9 +60,9 @@ interface CatalogContextValue {
   addPart: (
     part: NewCatalogPart,
     category: string
-  ) => void;
+  ) => Promise<void>;
 
-  removePart: (partId: string) => void;
+  removePart: (partId: string) => Promise<void>;
 
   toggleFavourite: (partId: string) => void;
 }
@@ -145,6 +146,7 @@ export function AutoPartCatalogProvider({
 }: {
   children: ReactNode;
 }) {
+  const { getToken } = useAuth();
 
   // Initialize catalogue state.
   const [catalog, setCatalog] =
@@ -180,15 +182,15 @@ export function AutoPartCatalogProvider({
    * Generates PART001-style IDs using
    * generateAutoPartId from generateID.ts.
    */
-  const addPart = (
+  const addPart = async (
     newPart: NewCatalogPart,
     category: string
-  ): void => {
+  ): Promise<void> => {
 
     const selectedCategory = category.trim();
 
     if (!selectedCategory) {
-      return;
+      throw new Error("Seller profile is required.");
     }
 
     const allParts = userPartRepository
@@ -201,7 +203,7 @@ export function AutoPartCatalogProvider({
 
     const nextPartId = generateAutoPartId(allParts);
 
-    userPartRepository.addPartToUser(selectedCategory, {
+    await userPartRepository.addPartToUser({
       id: nextPartId,
       partId: nextPartId,
       partName: newPart.partName,
@@ -212,16 +214,14 @@ export function AutoPartCatalogProvider({
       userName: selectedCategory,
       isForSale: true,
       isFavorite: newPart.isFavourite,
-    });
-
-    setCatalog(mapOwnersToCatalog(userPartRepository.getUsers()));
+    }, getToken);
   };
 
   /**
    * Remove an auto part by its partId.
    */
-  const removePart = (partId: string): void => {
-    userPartRepository.removePartById(partId);
+  const removePart = async (partId: string): Promise<void> => {
+    await userPartRepository.removePartById(partId, getToken);
     setCatalog(mapOwnersToCatalog(userPartRepository.getUsers()));
   };
 

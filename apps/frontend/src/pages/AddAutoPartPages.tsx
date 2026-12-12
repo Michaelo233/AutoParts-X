@@ -24,8 +24,8 @@ export default function AddAutoPartPage({
     categoryName: category.categoryName,
   }));
 
-  const handleAddAutoPart = (part: NewCatalogPart): void => {
-    addPart(part, sellerName);
+  const handleAddAutoPart = async (part: NewCatalogPart): Promise<void> => {
+    await addPart(part, sellerName);
   };
 
   return (
