@@ -2,10 +2,13 @@ import { prisma } from "../../../lib/prisma";
 
 /**
  * Favourite Parts Repository
+ *
+ * Responsible for database operations.
  */
 export const favouriteRepository = {
-    // Get all favourite parts for a user
-    getFavourites: async (userId: string) => {
+
+    // Get all favourite parts for a user.
+    async getFavourites(userId: string) {
         return prisma.favourite.findMany({
             where: {
                 userId
@@ -15,8 +18,13 @@ export const favouriteRepository = {
             }
         });
     },
-    getByIdFavorite: async (userId: string, listingId: number) => {
-        return await prisma.favourite.findUnique({
+
+    // Get a specific favourite.
+    async getByIdFavorite(
+        userId: string,
+        listingId: number
+    ) {
+        return prisma.favourite.findUnique({
             where: {
                 userId_listingId: {
                     userId,
@@ -26,8 +34,46 @@ export const favouriteRepository = {
         });
     },
 
-    // Add a favourite part for a user
-    addFavourite: async (userId: string, listingId: number) => {
+    // Check if the user exists in PostgreSQL.
+    async getUserById(userId: string) {
+        return prisma.user.findUnique({
+            where: {
+                userId
+            }
+        });
+    },
+
+    // Synchronize the Clerk user with PostgreSQL.
+    async ensureUserExists(
+        userId: string,
+        userName: string
+    ) {
+        return prisma.user.upsert({
+            where: {
+                userId
+            },
+            update: {},
+            create: {
+                userId,
+                userName
+            }
+        });
+    },
+
+    // Check if the listing exists.
+    async getListingById(listingId: number) {
+        return prisma.listing.findUnique({
+            where: {
+                id: listingId
+            }
+        });
+    },
+
+    // Save a favourite without creating duplicates.
+    async addFavourite(
+        userId: string,
+        listingId: number
+    ) {
         return prisma.favourite.upsert({
             where: {
                 userId_listingId: {
@@ -39,21 +85,19 @@ export const favouriteRepository = {
             create: {
                 userId,
                 listingId
-            },
-            include: {
-                listing: true
             }
         });
     },
-    // Remove a favourite part for a user
-    removeFavourite: async (userId: string, listingId: number) => {
-        return prisma.favourite.delete({
+
+    async removeFavourite(
+        userId: string,
+        listingId: number
+    ) {
+        return prisma.favourite.deleteMany({
             where: {
-                userId_listingId: {
-                    userId,
-                    listingId
-                }
+                userId,
+                listingId
             }
         });
     },
-}
+};

@@ -65,4 +65,16 @@ export const productService = {
 
         return productRepository.getById(String(productId));
     },
+
+    // Delete a product by its listing ID.
+    async deleteProduct(
+        listingId: number,
+        userId: string
+    ): Promise<boolean> {
+
+        return productRepository.removeOwnedProduct(
+            listingId,
+            userId
+        );
+    },
 };

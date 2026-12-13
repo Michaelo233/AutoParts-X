@@ -1,15 +1,21 @@
 import { getAuth } from "@clerk/express";
 import { favouriteService } from "../services/favouriteService";
+
 import type {
     Request,
     Response,
     NextFunction
 } from "express";
 
-
 export const favouriteController = {
-    // Get all favourite parts for a user
-    async getAll(req: Request, res: Response, next: NextFunction): Promise<void> {
+
+    // GET - Retrieve all favourites for the authenticated user
+    async getAll(
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> {
+
         try {
             const { userId } = getAuth(req);
 
@@ -24,13 +30,19 @@ export const favouriteController = {
                 await favouriteService.getAllFavourites(userId);
 
             res.status(200).json(favourites);
+
         } catch (error) {
             next(error);
         }
     },
 
-    // Get a favourite part by ID for a user
-    async getBYId(req: Request, res: Response, next: NextFunction): Promise<void> {
+    // GET - Retrieve a specific favourite
+    async getBYId(
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> {
+
         try {
             const { userId } = getAuth(req);
 
@@ -43,17 +55,18 @@ export const favouriteController = {
 
             const listingId = Number(req.params.productId);
 
-            if (!Number.isInteger(listingId) || listingId <= 0) {
+            if (!Number.isSafeInteger(listingId) || listingId <= 0) {
                 res.status(400).json({
                     error: "Invalid listing ID."
                 });
                 return;
             }
 
-            const favourite = await favouriteService.getFavouriteByID(
-                userId,
-                listingId
-            );
+            const favourite =
+                await favouriteService.getFavouriteByID(
+                    userId,
+                    listingId
+                );
 
             if (!favourite) {
                 res.status(404).json({
@@ -69,8 +82,13 @@ export const favouriteController = {
         }
     },
 
-    // Add a favourite part for a user
-    async addFavourite(req: Request, res: Response, next: NextFunction): Promise<void> {
+    // POST - Add a favourite
+    async addFavourite(
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> {
+
         try {
             const { userId } = getAuth(req);
 
@@ -81,24 +99,36 @@ export const favouriteController = {
                 return;
             }
 
-            const listingId = Number(req.params.productId);
+            // Retrieve listing ID from the request body
+            const listingId = req.body?.listingId;
 
-            if (!Number.isInteger(listingId) || listingId <= 0) {
+            if (!Number.isSafeInteger(listingId) || listingId <= 0) {
                 res.status(400).json({
                     error: "Invalid listing ID."
                 });
                 return;
             }
 
-            res.status(501).json({
-                error: "Adding favourites is not supported."
-            });
+            const favourite =
+                await favouriteService.addFavourite(
+                    userId,
+                    listingId
+                );
+
+            res.status(200).json(favourite);
+
         } catch (error) {
             next(error);
         }
     },
-    // Remove a favourite part for a user
-    async removeFavourite(req: Request, res: Response, next: NextFunction): Promise<void> {
+
+    // DELETE - Remove a favourite
+    async removeFavourite(
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> {
+
         try {
             const { userId } = getAuth(req);
 
@@ -111,16 +141,28 @@ export const favouriteController = {
 
             const listingId = Number(req.params.productId);
 
-            if (!Number.isInteger(listingId) || listingId <= 0) {
+            if (!Number.isSafeInteger(listingId) || listingId <= 0) {
                 res.status(400).json({
                     error: "Invalid listing ID."
                 });
                 return;
             }
 
-            res.status(501).json({
-                error: "Removing favourites is not supported."
-            });
+            const removed =
+                await favouriteService.removeFavourite(
+                    userId,
+                    listingId
+                );
+
+            if (!removed) {
+                res.status(404).json({
+                    error: "Favourite not found."
+                });
+                return;
+            }
+
+            res.status(204).send();
+
         } catch (error) {
             next(error);
         }

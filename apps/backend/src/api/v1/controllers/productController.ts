@@ -14,6 +14,7 @@ import {
 import type {
     ProductSearchQuery,
 } from "../validations/productValidation";
+import { getAuth } from "@clerk/express";
 
 export const productController = {
 
@@ -84,6 +85,49 @@ export const productController = {
                     "Product retrieved successfully."
                 )
             );
+
+        } catch (error: unknown) {
+            next(error);
+        }
+    },
+    async deleteProduct(
+        req: Request,
+        res: Response,
+        next: NextFunction
+    ): Promise<void> {
+
+        try {
+            const { userId } = getAuth(req);
+
+            if (!userId) {
+                res.status(401).json({
+                    message: "Authentication required."
+                });
+                return;
+            }
+
+            const listingId = Number(req.params.productId);
+
+            if (!Number.isSafeInteger(listingId) || listingId <= 0) {
+                res.status(400).json({
+                    message: "Invalid product ID."
+                });
+                return;
+            }
+
+            const deleted = await productService.deleteProduct(
+                listingId,
+                userId
+            );
+
+            if (!deleted) {
+                res.status(404).json({
+                    message: "Product not found or not owned by you."
+                });
+                return;
+            }
+
+            res.status(204).send();
 
         } catch (error: unknown) {
             next(error);

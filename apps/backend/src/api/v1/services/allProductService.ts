@@ -11,8 +11,8 @@ export const allProductService = {
     return productRepository.getById(id);
   },
 
-  async addPart(part: Part, userName: string): Promise<Part> {
-    return productRepository.add(part, userName);
+  async addPart(part: Part, userId: string): Promise<Part> {
+    return productRepository.add(part, userId);
   },
 
   async updateProductPrice(
