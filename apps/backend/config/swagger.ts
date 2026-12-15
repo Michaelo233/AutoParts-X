@@ -10,7 +10,16 @@ const swaggerOptions: swaggerJSDoc.Options = {
             title: "API Documentation",
             version: "1.0.0"
 
-        }
+        },
+        components: {
+            securitySchemes: {
+                bearerAuth: {
+                    type: "http",
+                    scheme: "bearer",
+                    bearerFormat: "JWT",
+                },
+            },
+        },
     },
     // Paths to annotated files
     apis: ["./src/app.ts", "./src/api/v1/routes/*.ts"]

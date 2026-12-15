@@ -1,18 +1,19 @@
-
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { Part } from "../types/UserParts";
 import { useProducts } from "../hooks/useProducts";
 import { productService } from "../services/productService";
 import { userPartService } from "../services/userPartService";
+import styles from "./stylesPages/ProductDetails.module.css";
 
 /**
- * Sprint 3 Architecture:
+ * Sprint 5 Architecture:
  * This component uses useProducts for shared product-listing logic.
- * It also retrieves individual product details through productService
+ * It retrieves individual product details through productService
  * and seller information through userPartService.
  * Services use repositories for data access, keeping presentation,
  * business logic, and data access separate.
+ * CSS modules provide a consistent and responsive product details layout.
  */
 function ProductDetails() {
   const { id } = useParams();
@@ -63,31 +64,62 @@ function ProductDetails() {
   }, [id, products]);
 
   if (loading) {
-    return <p>Loading part details...</p>;
+    return (
+      <p className={styles.message}>Loading part details...</p>
+    );
   }
 
   if (!part) {
-    return <p>Part not found.</p>;
+    return (
+      <p className={styles.message}>Part not found.</p>
+    );
   }
 
   return (
-    <main>
-      <Link to="/products">Back to Products</Link>
+    <main className={styles.container}>
+      <Link to="/products" className={styles.backLink}>
+        Back to Products
+      </Link>
 
-      <h1>{part.partName}</h1>
+      <div className={styles.detailsCard}>
+        <div>
+          {part.partImage?.trim() && (
+            <img
+              src={part.partImage}
+              alt={part.partName}
+              className={styles.partImage}
+            />
+          )}
+        </div>
 
-      {part.partImage.trim() && (
-        <img
-          src={part.partImage}
-          alt={part.partName}
-          width="300"
-        />
-      )}
+        <div className={styles.partInfo}>
+          <h1 className={styles.partName}>
+            {part.partName}
+          </h1>
 
-      <p>Price: ${part.partPrice.toFixed(2)}</p>
-      <p>Description: {part.partDescription}</p>
-      <p>Part ID: {part.partId}</p>
-      <p>Seller: {sellerName ?? "Unknown"}</p>
+          <strong className={styles.partPrice}>
+            ${part.partPrice.toFixed(2)}
+          </strong>
+
+          <h2 className={styles.sectionTitle}>
+            Description
+          </h2>
+
+          <p className={styles.partDescription}>
+            {part.partDescription}
+          </p>
+
+          <div className={styles.partMetadata}>
+            <p>
+              <strong>Part ID:</strong> {part.partId}
+            </p>
+
+            <p>
+              <strong>Seller:</strong> {sellerName ?? "Unknown"}
+            </p>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

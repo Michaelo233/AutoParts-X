@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { myPartsController } from "../controllers/myPartsController";
+import { requireClerkAuth } from "../middleware/clerkAuth";
 import { validateUserId } from "../validations/myPartsValidation";
 
 /**
@@ -99,6 +100,8 @@ import { validateUserId } from "../validations/myPartsValidation";
  *                 - price
  */
 const myPartsRouter = Router();
+
+myPartsRouter.use(requireClerkAuth);
 
 /**
  * @swagger

@@ -1,11 +1,11 @@
 /**
- * Sprint 3 Architecture:
+ * Sprint 5 Architecture:
  * This component uses the useProducts custom hook to retrieve
- * available products, manage loading state, and remove products.
+ * available products and manage loading state.
+ * Authenticated users only see products from other sellers,
+ * while guests can browse all available products.
  * The hook delegates business logic to productService, which
  * accesses product data through productRepository.
- * This separation keeps presentation, business logic,
- * and data access in their appropriate layers.
  */
 import { useSearchParams } from "react-router-dom";
 import { useProducts } from "../hooks/useProducts";
@@ -13,7 +13,7 @@ import ProductCard from "../components/parts/catalog/ProductCard";
 import styles from "./stylesPages/Products.module.css";
 
 function Product() {
-  const { products, loading, removeProduct } = useProducts();
+  const { products, loading } = useProducts();
   const [searchParams] = useSearchParams();
 
   const searchTerm = (searchParams.get("q") ?? "")
@@ -42,9 +42,6 @@ function Product() {
             <ProductCard
               key={part.id}
               part={part}
-              onRemove={(id) => {
-                void removeProduct(id);
-              }}
             />
           ))}
         </div>

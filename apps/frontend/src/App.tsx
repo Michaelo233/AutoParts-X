@@ -1,14 +1,13 @@
-
 import "./App.css";
 
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 
 import Layout from "./components/common/layout/Layout";
-import StorageConsent from "./components/common/StorageConsent";
 import { AutoPartCatalogProvider } from "./context/AutoPartCatalogContext";
 import { StorageProvider } from "./context/StorageContext";
 import { useUserParts } from "./hooks/useUserParts";
-
+import { FavouritesProvider } from "./context/FavouritesContext";
+import StorageConsent from "./components/common/StorageConsent";
 import Home from "./pages/Home";
 import { MyParts } from "./pages/MyParts";
 import AddAutoPartPage from "./pages/AddAutoPartPages";
@@ -19,7 +18,7 @@ import VehicleModels from "./pages/VehicleModels";
 function App() {
   const {
     currentUser,
-    users,
+    loading,
     error,
     handleRemovePart,
     handleToggleForSale,
@@ -27,9 +26,10 @@ function App() {
   } = useUserParts();
 
   return (
-    <BrowserRouter>
-      <StorageProvider>
-        <AutoPartCatalogProvider>
+    <StorageProvider>
+      <AutoPartCatalogProvider>
+        <FavouritesProvider>
+          
           <StorageConsent />
 
           <Routes>
@@ -46,7 +46,7 @@ function App() {
               <Route
                 path="add-auto-part"
                 element={
-                  <AddAutoPartPage sellerName={currentUser.userName} />
+                  <AddAutoPartPage />
                 }
               />
 
@@ -55,7 +55,7 @@ function App() {
                 element={
                   <MyParts
                     user={currentUser}
-                    users={users}
+                    loading={loading}
                     error={error}
                     onRemovePart={handleRemovePart}
                     onToggleSale={handleToggleForSale}
@@ -67,16 +67,15 @@ function App() {
               <Route
                 path="myParts/addPart"
                 element={
-                  <AddAutoPartPage sellerName={currentUser.userName} />
+                  <AddAutoPartPage />
                 }
               />
             </Route>
           </Routes>
-        </AutoPartCatalogProvider>
-      </StorageProvider>
-    </BrowserRouter>
+        </FavouritesProvider>
+      </AutoPartCatalogProvider>
+    </StorageProvider>
   );
-}
-
+}   
+      
 export default App;
-

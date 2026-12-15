@@ -1,0 +1,19 @@
+.favouriteButton {
+    background: transparent;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    color: #e63200;
+    font-size: 24px;
+    cursor: pointer;
+    padding: 4px 10px;
+    transition: background-color 0.2s;
+}
+
+.favouriteButton:hover {
+    background-color: #fff5d6;
+}
+
+.favouriteButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

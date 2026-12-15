@@ -1,15 +1,15 @@
-
 import { prisma } from "../../../lib/prisma";
 import { listingToPart } from "./partMapper";
 import { userPartRepository } from "./userPartRepository";
 import type { Part } from "../types/UserParts";
 
 interface ProductRepository {
-  getAll(): Promise<Part[]>;
-  getById(id: string): Promise<Part | undefined>;
-  add(part: Part, userName: string): Promise<Part>;
-  update(part: Part): Promise<Part | undefined>;
-  remove(id: string): Promise<void>;
+  getAll(excludeUserId?: string): Promise<Part[]>;
+  getById(id: string, includeNotForSale?: boolean): Promise<Part | undefined>;
+  add(part: Part, userId: string): Promise<Part>;
+  update(part: Part, userId: string): Promise<Part | undefined>;
+  remove(id: string, userId: string): Promise<void>;
+  removeOwnedProduct(listingId: number, userId: string): Promise<boolean>;
 }
 
 const toListingId = (id: string): number | undefined => {
@@ -24,40 +24,81 @@ const listingIncludes = {
 } as const;
 
 export const productRepository: ProductRepository = {
-  async getAll(): Promise<Part[]> {
+  async getAll(excludeUserId?: string): Promise<Part[]> {
     const listings = await prisma.listing.findMany({
+      where: {
+        isForSale: true,
+        ...(excludeUserId
+          ? { userId: { not: excludeUserId } }
+          : {}),
+      },
       include: listingIncludes,
     });
     return listings.map(listingToPart);
   },
 
-  async getById(id: string): Promise<Part | undefined> {
+  async getById(
+    id: string,
+    includeNotForSale = false
+  ): Promise<Part | undefined> {
     const listingId = toListingId(id);
     if (!listingId) return undefined;
 
-    const listing = await prisma.listing.findUnique({
-      where: { id: listingId },
+    const listing = await prisma.listing.findFirst({
+      where: {
+        id: listingId,
+        ...(includeNotForSale ? {} : { isForSale: true }),
+      },
       include: listingIncludes,
     });
     return listing ? listingToPart(listing) : undefined;
   },
 
-  async add(part: Part, userName: string): Promise<Part> {
-    return userPartRepository.addListingToUser(userName, part);
+  async add(part: Part, userId: string): Promise<Part> {
+    return userPartRepository.addListingToUser(userId, part);
   },
 
-  async update(part: Part): Promise<Part | undefined> {
-    const updatedPart = await userPartRepository.updatePart(part);
+  async update(part: Part, userId: string): Promise<Part | undefined> {
+    const updatedPart = await userPartRepository.updatePart(part, userId);
     return updatedPart ?? undefined;
   },
 
-  async remove(id: string): Promise<void> {
-    const listingId = toListingId(id);
-    if (!listingId) return;
+  async remove(id: string, userId: string): Promise<void> {
+    await userPartRepository.removePartById(userId, id);
+  },
 
-    await prisma.$transaction([
-      prisma.favourite.deleteMany({ where: { listingId } }),
-      prisma.listing.deleteMany({ where: { id: listingId } }),
-    ]);
+  async removeOwnedProduct(
+    listingId: number,
+    userId: string
+  ): Promise<boolean> {
+
+    return prisma.$transaction(async (tx) => {
+
+      const listing = await tx.listing.findFirst({
+        where: {
+          id: listingId,
+          userId
+        }
+      });
+
+      if (!listing) {
+        return false;
+      }
+
+      await tx.favourite.deleteMany({
+        where: {
+          listingId
+        }
+      });
+
+      await tx.listing.delete({
+        where: {
+          id: listingId,
+          userId
+        }
+      });
+
+      return true;
+    });
   },
 };
