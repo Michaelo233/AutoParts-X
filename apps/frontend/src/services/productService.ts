@@ -6,11 +6,9 @@ import { productRepository } from "../repositories/productRepository";
 import { userPartRepository } from "../repositories/userPartRepository";
 
 export const productService = {
-
-  async getPartsForSale(): Promise<Part[]> {
-    const parts = await productRepository.getAll();
-
-    return parts.filter(part => part.isForSale === true);
+  async getPartsForSale(getToken?: GetClerkToken): Promise<Part[]> {
+    const parts = await productRepository.getAll(getToken);
+    return parts.filter((part) => part.isForSale === true);
   },
 
   async getPartById(id: string): Promise<Part | undefined> {

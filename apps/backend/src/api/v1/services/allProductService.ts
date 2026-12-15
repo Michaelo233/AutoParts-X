@@ -2,8 +2,8 @@ import type { Part } from "../types/UserParts";
 import { productRepository } from "../repositories/productRepository";
 
 export const allProductService = {
-  async getPartsForSale(): Promise<Part[]> {
-    const parts = await productRepository.getAll();
+  async getPartsForSale(excludeUserId?: string): Promise<Part[]> {
+    const parts = await productRepository.getAll(excludeUserId);
     return parts.filter((part) => part.isForSale === true);
   },
 
@@ -11,8 +11,8 @@ export const allProductService = {
     return productRepository.getById(id);
   },
 
-  async addPart(part: Part, userName: string): Promise<Part> {
-    return productRepository.add(part, userName);
+  async addPart(part: Part, userId: string): Promise<Part> {
+    return productRepository.add(part, userId);
   },
 
   async updateProductPrice(
@@ -20,7 +20,7 @@ export const allProductService = {
     price: number,
     userId: string
   ): Promise<Part | undefined> {
-    const product = await productRepository.getById(id);
+    const product = await productRepository.getById(id, true);
 
     if (!product) {
       return undefined;

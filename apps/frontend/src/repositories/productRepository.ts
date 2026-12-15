@@ -10,8 +10,12 @@ const baseURL = import.meta.env.VITE_API_BASE_URL;
 const endpoint = `${baseURL}/api/allProducts`;
 
 export const productRepository = {
-  async getAll(): Promise<Part[]> {
-    const response = await fetch(endpoint);
+  async getAll(getToken?: GetClerkToken): Promise<Part[]> {
+    const response = await fetch(endpoint, {
+      headers: getToken
+        ? await clerkAuthorizationHeaders(getToken)
+        : {},
+    });
 
     if (!response.ok) {
       throw new Error("Unable to retrieve products.");
